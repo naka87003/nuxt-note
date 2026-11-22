@@ -272,7 +272,7 @@ async function categorySaved(deletedCategoryId?: string) {
             color="neutral"
             variant="ghost"
             size="sm"
-            class="group list-toggle size-8 shrink-0 justify-center"
+            class="group list-toggle size-8 shrink-0"
             :ui="{
               leadingIcon:
                 'size-5 text-dimmed/80 transition-colors group-hover:text-default group-focus-visible:text-default',

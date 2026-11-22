@@ -4,7 +4,12 @@
 
 The [Figma file](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n) contains
 editable screens, interaction states, and shared components on the Production page.
-It uses local components and is synchronized with the implementation manually.
+Button, Input, Tabs, Select, Textarea, FormField, Badge, Avatar, and Modal
+instances reference the published
+[Nuxt UI v4 library](https://www.figma.com/design/UKhfIA0UGXuJHv0wNpyZW3).
+Use local components for Nuxt Note-specific content and layouts, including
+modal content and the workspace category drawer. Keep Figma and the implementation
+in sync manually.
 
 - [Workspace](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=92-1008)
 - [Responsive layouts](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=106-1023)

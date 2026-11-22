@@ -156,7 +156,7 @@ function date(value: string) {
               color="neutral"
               variant="ghost"
               size="sm"
-              class="group list-toggle size-8 shrink-0 justify-center"
+              class="group list-toggle size-8 shrink-0"
               :ui="{
                 leadingIcon:
                   'size-5 text-dimmed/80 transition-colors group-hover:text-default group-focus-visible:text-default',
@@ -189,7 +189,7 @@ function date(value: string) {
         :placeholder="searchPlaceholder"
         :aria-label="searchAriaLabel"
         class="w-full"
-        :ui="{ trailing: 'pe-1' }"
+        :ui="{ base: 'max-md:min-h-11', trailing: 'pe-1' }"
       >
         <template v-if="current.search.length" #trailing>
           <UButton

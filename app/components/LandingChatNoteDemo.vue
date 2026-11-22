@@ -208,7 +208,7 @@ async function go(next: Step) {
                 type="button"
                 color="primary"
                 variant="solid"
-                class="min-w-20 justify-center"
+                class="min-w-20"
                 :class="{ 'demo-highlight': step === 'chat' }"
                 data-demo-focus
                 :aria-describedby="hintId"
@@ -233,7 +233,7 @@ async function go(next: Step) {
                   as="span"
                   color="neutral"
                   variant="soft"
-                  class="min-w-16 justify-center"
+                  class="min-w-16"
                   >Delete</UButton
                 >
               </div>

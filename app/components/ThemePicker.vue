@@ -20,7 +20,7 @@ function reset() {
       icon="i-lucide-palette"
       color="primary"
       variant="ghost"
-      class="min-h-11 min-w-11 justify-center"
+      class="min-h-11 min-w-11"
       aria-label="Customize theme colors"
     />
     <template #content>

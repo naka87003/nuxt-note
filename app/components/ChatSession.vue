@@ -330,7 +330,7 @@ async function remove() {
         <UButton
           color="primary"
           variant="solid"
-          class="min-w-20 justify-center"
+          class="min-w-20"
           :disabled="!canCreateNote"
           @click="confirmNote"
         >
@@ -354,7 +354,7 @@ async function remove() {
           <UButton
             color="neutral"
             variant="soft"
-            class="min-w-16 justify-center"
+            class="min-w-16"
             :disabled="generating || creatingNote || !persisted"
             @click="
               failure = '';

@@ -126,6 +126,7 @@ function categoryMenuItems(
         icon="i-lucide-plus"
         block
         class="mt-3 font-bold"
+        :class="{ 'min-h-11': drawer }"
         @click="emit('create')"
       >
         New category
@@ -145,12 +146,8 @@ function categoryMenuItems(
         size="sm"
         :content="false"
         :ui="{
-          root: 'workspace-tabs',
-          list: 'workspace-tab-list',
-          trigger: 'workspace-tab-trigger',
-          indicator: 'workspace-tab-indicator',
-          leadingIcon: 'size-4',
-          label: 'text-xs font-medium leading-4',
+          list: drawer ? 'py-0' : undefined,
+          trigger: drawer ? 'min-h-11 flex-1' : 'flex-1',
         }"
         @update:model-value="emit('switch', String($event))"
       />
@@ -211,31 +208,6 @@ function categoryMenuItems(
   flex-shrink: 0;
   padding: 16px 16px 0;
 }
-.category-navigation :deep(.workspace-tabs) {
-  width: 100%;
-}
-.category-navigation :deep(.workspace-tab-list) {
-  height: 36px;
-  padding: 4px;
-  gap: 0;
-}
-.category-navigation :deep(.workspace-tab-trigger) {
-  height: 28px;
-  gap: 6px;
-  padding-block: 0;
-  flex: 1 1 0;
-  width: 0;
-  min-width: 0;
-  justify-content: center;
-}
-.category-navigation :deep(.workspace-tab-trigger [data-slot="leadingIcon"]),
-.category-navigation :deep(.workspace-tab-trigger svg) {
-  width: 16px;
-  height: 16px;
-}
-.category-navigation :deep(.workspace-tab-indicator) {
-  height: 28px;
-}
 .in-drawer {
   padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
@@ -243,35 +215,11 @@ function categoryMenuItems(
 .in-drawer .category-menu {
   min-height: 44px;
 }
-.in-drawer :deep(.workspace-tab-list) {
-  height: 44px;
-  padding-block: 0;
-  background: transparent;
-  isolation: isolate;
-}
-.in-drawer :deep(.workspace-tab-list::before) {
-  content: "";
-  position: absolute;
-  inset: 4px 0;
-  z-index: -1;
-  border-radius: 8px;
-  background: var(--ui-bg-elevated);
-}
-.in-drawer :deep(.workspace-tab-trigger) {
-  height: 44px;
-}
-.in-drawer :deep(.workspace-tab-indicator) {
-  top: 8px;
-  height: 28px;
-}
 .category-item:focus-visible {
   outline: 2px solid var(--ui-primary);
   outline-offset: -2px;
 }
 .in-drawer .category-menu {
   min-width: 44px;
-}
-.in-drawer .category-scroll > button {
-  min-height: 44px;
 }
 </style>

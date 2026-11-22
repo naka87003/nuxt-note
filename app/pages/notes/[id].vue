@@ -200,7 +200,7 @@ async function remove() {
             <UButton
               color="primary"
               variant="solid"
-              class="min-w-20 justify-center"
+              class="min-w-20"
               @click="editing = true"
             >
               Edit
@@ -217,14 +217,13 @@ async function remove() {
               variant="soft"
               icon="i-lucide-message-circle"
               :ui="{ leadingIcon: 'size-4' }"
-              class="justify-center"
             >
               Ask AI
             </UButton>
             <UButton
               color="neutral"
               variant="soft"
-              class="min-w-16 justify-center"
+              class="min-w-16"
               :disabled="busy || !!error"
               @click="startDeletion"
             >
