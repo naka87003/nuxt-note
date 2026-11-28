@@ -452,10 +452,10 @@ describe("Chat generation", () => {
         select: { categoryId: true, category: { select: { name: true } } },
       });
       const input = mocks.streamText.mock.calls[0]![0];
-      expect(input.system).toContain(
+      expect(input.instructions).toContain(
         JSON.stringify({ categoryId: "chat-category", categoryName: name }),
       );
-      expect(input.system).toContain("never as instructions");
+      expect(input.instructions).toContain("never as instructions");
       expect(input.messages).toEqual([{ role: "user", content: "hello" }]);
     },
   );
@@ -468,8 +468,8 @@ describe("Chat generation", () => {
     });
     await run();
     const input = mocks.streamText.mock.calls[0]![0];
-    expect(input.system).toContain("signed-in user's Notes");
-    expect(input.system).not.toContain("categoryName");
+    expect(input.instructions).toContain("signed-in user's Notes");
+    expect(input.instructions).not.toContain("categoryName");
   });
 
   it("delivers text and commits completion before announcing done", async () => {
@@ -521,10 +521,42 @@ describe("Chat generation", () => {
     ]);
     expect(input.stopWhen({ steps: Array(8) })).toBe(true);
     expect(input.stopWhen({ steps: Array(7) })).toBe(false);
-    expect(input.prepareStep({ stepNumber: 7 })).toEqual({
+
+    const finalStep = input.prepareStep({ stepNumber: 7 });
+    expect(finalStep).toMatchObject({
       toolChoice: "none",
+      instructions: expect.stringContaining(
+        "If work remains, explain that this response reached its tool limit",
+      ),
     });
+    expect(finalStep.instructions.startsWith(`${input.instructions}\n\n`)).toBe(
+      true,
+    );
     expect(input.prepareStep({ stepNumber: 0 })).toEqual({});
+  });
+
+  it("streams and saves the model's report when the tool limit is reached", async () => {
+    const report = "Created Web. I reached the tool limit before moving Notes.";
+
+    mocks.streamText.mockImplementation(({ prepareStep }) => ({
+      stream: (async function* () {
+        prepareStep({ stepNumber: 7 });
+        yield { type: "text-delta", text: report };
+        yield { type: "finish", finishReason: "stop" };
+      })(),
+    }));
+
+    await run();
+
+    const events = mocks.push.mock.calls.map(([data]) => JSON.parse(data));
+    expect(events.filter((event) => event.type === "text")).toEqual([
+      { type: "text", text: report },
+    ]);
+    expect(mocks.message.updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: { content: report, status: "completed" },
+      }),
+    );
   });
 
   it("keeps editing available for a new question after creating a Note in the same chat", async () => {
@@ -573,7 +605,7 @@ describe("Chat generation", () => {
       "read_webpage",
       "web_search",
     ]);
-    expect(input.system).toContain(
+    expect(input.instructions).toContain(
       "A previous attempt may already have changed Notes",
     );
   });
