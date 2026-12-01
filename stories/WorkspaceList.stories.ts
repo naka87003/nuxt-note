@@ -109,9 +109,9 @@ export const Collapsed: Story = {
 
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Hide list" }));
-    await expect(
-      await canvas.findByRole("button", { name: "Show list" }),
-    ).toBeVisible();
+    const showList = await canvas.findByRole("button", { name: "Show list" });
+    await expect(showList).toBeVisible();
+    showList.blur();
   },
 };
 
