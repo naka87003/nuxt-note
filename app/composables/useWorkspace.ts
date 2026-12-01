@@ -7,15 +7,9 @@ export function useWorkspace() {
     filter: "all",
     notes: {
       search: "",
-      selected: "",
-      scroll: 0,
-      hidden: false,
     },
     chats: {
       search: "",
-      selected: "",
-      scroll: 0,
-      hidden: false,
     },
     editor: { active: false, dirty: false, busy: false },
   }));

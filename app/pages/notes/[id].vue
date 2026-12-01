@@ -10,7 +10,7 @@ definePageMeta({
 });
 
 const route = useRoute();
-const { state, location } = useWorkspace();
+const { location } = useWorkspace();
 
 const {
   data: note,
@@ -124,7 +124,6 @@ async function remove() {
   deletion.value = false;
   deleteTarget.value = null;
   note.value = undefined;
-  state.value.notes.selected = "";
 
   try {
     assertNavigationSucceeded(await navigateTo(location("/notes")));

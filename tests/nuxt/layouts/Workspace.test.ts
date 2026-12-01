@@ -135,6 +135,63 @@ it("keeps list nodes and scroll position during refreshes of the same query", as
   expect(list.scrollTop).toBe(180);
 });
 
+it("shares the list collapse state and starts each mode at the top", async () => {
+  const { wrapper } = await mountWorkspace();
+  wrapper.get(".list-scroll").element.scrollTop = 180;
+
+  await wrapper.get('[aria-label="Hide list"]').trigger("click");
+  expect(wrapper.get(".workspace-list").classes()).toContain("list-hidden");
+
+  await useRouter().push("/chats?category=work");
+  await flushPromises();
+  await wrapper.get('[aria-label="Show list"]').trigger("click");
+  expect(wrapper.get(".workspace-list").classes()).not.toContain("list-hidden");
+  const chatList = wrapper.get(".list-scroll").element;
+  expect(chatList.scrollTop).toBe(0);
+  chatList.scrollTop = 320;
+
+  await useRouter().push("/notes?category=work");
+  await flushPromises();
+  expect(wrapper.get(".workspace-list").classes()).not.toContain("list-hidden");
+  expect(wrapper.get(".list-scroll").element.scrollTop).toBe(0);
+});
+
+it("hides the list and its reopen button while editing a note", async () => {
+  const { wrapper } = await mountWorkspace();
+  await useRouter().push("/notes/new?category=work");
+  await flushPromises();
+  expect(wrapper.get(".workspace-list").classes()).toEqual(
+    expect.arrayContaining(["has-content", "list-hidden"]),
+  );
+  expect(wrapper.find('[aria-label="Show list"]').exists()).toBe(false);
+
+  await useRouter().push("/notes?category=work");
+  await flushPromises();
+  expect(wrapper.get(".workspace-list").classes()).not.toContain("list-hidden");
+  await wrapper.get('[aria-label="Hide list"]').trigger("click");
+
+  await useRouter().push("/notes/new?category=work");
+  await flushPromises();
+  expect(wrapper.find('[aria-label="Show list"]').exists()).toBe(false);
+
+  await useRouter().push("/notes?category=work");
+  await flushPromises();
+  expect(wrapper.find('[aria-label="Show list"]').exists()).toBe(true);
+});
+
+it("clears the current item when returning to the notes list", async () => {
+  const { wrapper } = await mountWorkspace("/notes/note-1?category=work");
+  expect(wrapper.get(".content-list-item").attributes("aria-current")).toBe(
+    "page",
+  );
+
+  await useRouter().push("/notes?category=work");
+  await flushPromises();
+  const item = wrapper.get(".content-list-item");
+  expect(item.classes()).not.toContain("active");
+  expect(item.attributes("aria-current")).toBeUndefined();
+});
+
 it.each(["/chats?category=work", "/notes?category=all"])(
   "hides stale items when changing the list context to %s",
   async (destination) => {

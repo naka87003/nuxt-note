@@ -297,7 +297,6 @@ async function remove() {
   try {
     await $fetch(`/api/chats/${chat.value.id}`, { method: "DELETE" });
     deletion.value = false;
-    state.value.chats.selected = "";
     await refreshNuxtData();
     await navigateTo(location("/chats"));
   } catch {

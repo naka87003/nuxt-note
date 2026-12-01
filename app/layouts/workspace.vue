@@ -102,8 +102,6 @@ const isEditor = computed(
   () => route.path === "/notes/new" || state.value.editor.active,
 );
 
-const listHidden = computed(() => current.value.hidden || isEditor.value);
-
 const selectedCategoryMissing = computed(() =>
   Boolean(
     categoriesStatus.value === "success" &&
@@ -145,10 +143,6 @@ watch(
   () => route.fullPath,
   () => {
     state.value.filter = filter.value;
-
-    if (typeof route.params.id === "string") {
-      current.value.selected = route.params.id;
-    }
 
     drawer.value = false;
   },
@@ -240,10 +234,7 @@ async function categorySaved(deletedCategoryId?: string) {
         <ProfileMenu />
       </div>
     </header>
-    <div
-      class="workspace-body"
-      :class="{ 'has-content': isContent, 'list-hidden': listHidden }"
-    >
+    <div class="workspace-body" :class="{ 'has-content': isContent }">
       <aside v-show="sidebar" class="desktop-categories">
         <CategoryNavigation
           :data="categories"
@@ -262,26 +253,10 @@ async function categorySaved(deletedCategoryId?: string) {
         :heading="heading"
         :loading="listLoading"
         :failed="!!listError"
+        :editing="isEditor"
+        :has-content="isContent"
         @retry="refreshList()"
       />
-      <div v-if="listHidden && !isEditor" class="workspace-list-rail">
-        <UTooltip text="Show list" :content="{ side: 'right' }">
-          <UButton
-            type="button"
-            icon="i-lucide-panel-left-open"
-            color="neutral"
-            variant="ghost"
-            size="sm"
-            class="group list-toggle size-8 shrink-0"
-            :ui="{
-              leadingIcon:
-                'size-5 text-dimmed/80 transition-colors group-hover:text-default group-focus-visible:text-default',
-            }"
-            aria-label="Show list"
-            @click="current.hidden = false"
-          />
-        </UTooltip>
-      </div>
       <main class="workspace-content">
         <div v-if="!isEditor" class="pane-navigation">
           <UButton
@@ -391,17 +366,6 @@ async function categorySaved(deletedCategoryId?: string) {
   align-items: center;
   flex-shrink: 0;
 }
-.list-hidden .workspace-list {
-  display: none;
-}
-.workspace-list-rail {
-  display: flex;
-  flex: 0 0 40px;
-  flex-direction: column;
-  align-items: center;
-  padding: 16px 4px;
-  box-shadow: inset -1px 0 var(--ui-border);
-}
 /* Slideover content is teleported outside the layout DOM. */
 :global(.category-drawer) {
   top: 64px;
@@ -423,18 +387,10 @@ async function categorySaved(deletedCategoryId?: string) {
   }
 }
 @media (max-width: 767px) {
-  .workspace-content,
-  .workspace-list-rail,
-  .list-toggle {
-    display: none;
-  }
-  .has-content .workspace-list {
+  .workspace-content {
     display: none;
   }
   .has-content .workspace-content {
-    display: flex;
-  }
-  .list-hidden:not(.has-content) .workspace-list {
     display: flex;
   }
   .mobile-back {

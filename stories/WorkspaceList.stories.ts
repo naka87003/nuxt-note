@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@nuxtjs/storybook";
 import { useNuxtData } from "#imports";
+import { expect, userEvent, within } from "storybook/test";
 import { watchEffect } from "vue";
 import type { CategoriesResponse } from "#shared/types/workspace";
 import { useWorkspace } from "~/composables/useWorkspace";
@@ -41,12 +42,7 @@ const meta = {
       const { state } = useWorkspace();
       watchEffect(() => {
         state.value.filter = "all";
-        state.value.notes = {
-          search: args.search,
-          selected: "note-today",
-          scroll: 0,
-          hidden: false,
-        };
+        state.value.notes.search = args.search;
       });
 
       return { args };
@@ -103,6 +99,22 @@ export const WithNotes: Story = {
     ],
   },
 };
+
+export const Collapsed: Story = {
+  args: WithNotes.args,
+  parameters: { chromatic: { viewports: [1280] } },
+  play: async ({ canvasElement }) => {
+    const viewport = canvasElement.ownerDocument.defaultView;
+    if (viewport?.matchMedia("(max-width: 767px)").matches) return;
+
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Hide list" }));
+    await expect(
+      await canvas.findByRole("button", { name: "Show list" }),
+    ).toBeVisible();
+  },
+};
+
 export const Empty: Story = {};
 export const Loading: Story = { args: { loading: true } };
 export const LoadingWithPreviousItems: Story = {

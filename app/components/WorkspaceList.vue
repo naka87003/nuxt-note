@@ -12,6 +12,8 @@ const props = defineProps<{
   heading: string;
   loading: boolean;
   failed: boolean;
+  editing?: boolean;
+  hasContent?: boolean;
   referenceDate?: string;
 }>();
 
@@ -24,8 +26,10 @@ const { data: categories } = useNuxtData<CategoriesResponse>(
 );
 
 const route = useRoute();
-const list = useTemplateRef("list");
 const searchInput = useTemplateRef("searchInput");
+const hideListButton = useTemplateRef("hideListButton");
+const showListButton = useTemplateRef("showListButton");
+const listCollapsed = ref(false);
 const now = ref(new Date().toISOString());
 
 const referenceDate = computed(
@@ -65,15 +69,7 @@ const groups = computed(() =>
     : groupNotesByUpdatedAt(props.items, referenceDate.value),
 );
 
-const selected = computed(() =>
-  typeof route.params.id === "string"
-    ? route.params.id
-    : route.path.endsWith("/new") || mode.value === "chats"
-      ? ""
-      : current.value.selected,
-);
-
-onMounted(async () => {
+onMounted(() => {
   now.value = new Date().toISOString();
 
   useEventListener(document, "visibilitychange", () => {
@@ -81,15 +77,6 @@ onMounted(async () => {
       now.value = new Date().toISOString();
     }
   });
-
-  // Restore scrolling after ClientOnly has rendered the list items.
-  await nextTick();
-  if (list.value) list.value.scrollTop = current.value.scroll;
-});
-
-watch(mode, async () => {
-  await nextTick();
-  if (list.value) list.value.scrollTop = current.value.scroll;
 });
 
 function itemLocation(item: WorkspaceItem) {
@@ -114,15 +101,21 @@ function itemCategory(item: WorkspaceItem) {
   );
 }
 
-function onScroll(event: Event) {
-  if (event.target instanceof HTMLElement) {
-    current.value.scroll = event.target.scrollTop;
-  }
-}
-
 function clearSearch() {
   current.value.search = "";
   searchInput.value?.inputRef?.focus();
+}
+
+async function toggleList() {
+  listCollapsed.value = !listCollapsed.value;
+  await nextTick();
+
+  const button = (listCollapsed.value ? showListButton : hideListButton).value;
+  const element = button?.$el;
+
+  if (element instanceof HTMLButtonElement) {
+    element.focus({ preventScroll: true });
+  }
 }
 
 function date(value: string) {
@@ -139,7 +132,11 @@ function date(value: string) {
 </script>
 
 <template>
-  <section class="workspace-list" aria-label="Content list">
+  <section
+    class="workspace-list"
+    :class="{ 'list-hidden': listCollapsed || editing, 'has-content': hasContent }"
+    aria-label="Content list"
+  >
     <div class="list-controls">
       <div class="list-heading">
         <div class="list-heading-title">
@@ -149,8 +146,9 @@ function date(value: string) {
           >
             {{ heading }}
           </h1>
-          <UTooltip text="Hide list">
+          <UTooltip text="Hide list" ignore-non-keyboard-focus>
             <UButton
+              ref="hideListButton"
               type="button"
               icon="i-lucide-panel-left-close"
               color="neutral"
@@ -162,7 +160,7 @@ function date(value: string) {
                   'size-5 text-dimmed/80 transition-colors group-hover:text-default group-focus-visible:text-default',
               }"
               aria-label="Hide list"
-              @click="current.hidden = true"
+              @click="toggleList"
             />
           </UTooltip>
         </div>
@@ -207,7 +205,7 @@ function date(value: string) {
         {{ listDescription }}
       </p>
     </div>
-    <div ref="list" class="list-scroll" :aria-busy="loading" @scroll="onScroll">
+    <div :key="mode" class="list-scroll" :aria-busy="loading">
       <ContentLoading v-if="loading" class="flex-none px-0" />
       <UAlert
         v-else-if="failed"
@@ -231,8 +229,8 @@ function date(value: string) {
               <NuxtLink
                 :to="itemLocation(item)"
                 class="content-list-item"
-                :class="{ active: selected === item.id }"
-                :aria-current="selected === item.id ? 'page' : undefined"
+                :class="{ active: route.params.id === item.id }"
+                :aria-current="route.params.id === item.id ? 'page' : undefined"
               >
                 <h3 class="line-clamp-2 text-sm font-medium">
                   <TypewriterText
@@ -264,6 +262,29 @@ function date(value: string) {
       </ClientOnly>
     </div>
   </section>
+  <div v-if="listCollapsed && !editing" class="workspace-list-rail">
+    <UTooltip
+      text="Show list"
+      :content="{ side: 'right' }"
+      ignore-non-keyboard-focus
+    >
+      <UButton
+        ref="showListButton"
+        type="button"
+        icon="i-lucide-panel-left-open"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        class="group size-8 shrink-0"
+        :ui="{
+          leadingIcon:
+            'size-5 text-dimmed/80 transition-colors group-hover:text-default group-focus-visible:text-default',
+        }"
+        aria-label="Show list"
+        @click="toggleList"
+      />
+    </UTooltip>
+  </div>
 </template>
 
 <style scoped>
@@ -274,6 +295,14 @@ function date(value: string) {
   min-height: 0;
   min-width: 0;
   border-right: 1px solid var(--ui-border);
+}
+.workspace-list-rail {
+  display: flex;
+  flex: 0 0 40px;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 4px;
+  box-shadow: inset -1px 0 var(--ui-border);
 }
 .list-controls {
   padding: 16px 16px 8px;
@@ -319,13 +348,20 @@ function date(value: string) {
 .content-list-item.active h3 {
   color: var(--ui-primary);
 }
+@media (width > 767px) {
+  .workspace-list.list-hidden {
+    display: none;
+  }
+}
 @media (min-width: 768px) and (max-width: 959px) {
   .workspace-list {
     flex-basis: 280px;
   }
 }
 @media (max-width: 767px) {
-  .list-toggle {
+  .list-toggle,
+  .workspace-list-rail,
+  .workspace-list.has-content {
     display: none;
   }
   .workspace-list {
