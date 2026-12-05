@@ -61,14 +61,15 @@ it("applies pending input immediately when changing categories", async () => {
   expect(query.value).toBe(categoryQuery);
 });
 
-it("uses the destination search immediately when switching modes", async () => {
+it("applies the pending shared search immediately when switching modes", async () => {
   const { mode, search, query } = setup();
-  search.value = "pending note search";
+  search.value = "nuxt";
   await nextTick();
+  expect(query.value.q).toBe("");
+
   mode.value = "chats";
-  search.value = "saved chat search";
   await nextTick();
-  expect(query.value.q).toBe("saved chat search");
+  expect(query.value.q).toBe("nuxt");
   const chatQuery = query.value;
   await vi.advanceTimersByTimeAsync(500);
   expect(query.value).toBe(chatQuery);

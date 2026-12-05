@@ -5,20 +5,13 @@ export function useWorkspace() {
 
   const state = useState("workspace", () => ({
     filter: "all",
-    notes: {
-      search: "",
-    },
-    chats: {
-      search: "",
-    },
+    search: "",
     editor: { active: false, dirty: false, busy: false },
   }));
 
   const mode = computed(() =>
-    route.path.startsWith("/chats") ? ("chats" as const) : ("notes" as const),
+    route.path.startsWith("/chats") ? "chats" : "notes",
   );
-
-  const current = computed(() => state.value[mode.value]);
 
   const filter = computed(() =>
     typeof route.query.category === "string"
@@ -27,7 +20,7 @@ export function useWorkspace() {
   );
 
   const categoryId = computed(() =>
-    !["all", "uncategorized"].includes(filter.value) ? filter.value : null,
+    ["all", "uncategorized"].includes(filter.value) ? null : filter.value,
   );
 
   function location(path: string, category = filter.value) {
@@ -62,7 +55,6 @@ export function useWorkspace() {
   return {
     state,
     mode,
-    current,
     filter,
     categoryId,
     selectedCategoryName,

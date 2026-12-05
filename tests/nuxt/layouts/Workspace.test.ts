@@ -213,6 +213,25 @@ it("hides stale results while a different search is loading", async () => {
   expect(wrapper.find(".content-list-item").exists()).toBe(false);
 });
 
+it("shares the search input and query between Notes and Chat", async () => {
+  const { wrapper } = await mountWorkspace();
+  const [endpoint, { query }] = fetchWorkspace.mock.calls[1]!;
+  await wrapper.get("input").setValue("Nuxt");
+
+  await useRouter().push("/chats?category=work");
+  await flushPromises();
+  expect(wrapper.get("input").element.value).toBe("Nuxt");
+  expect(endpoint()).toBe("/api/chats");
+  expect(query.value).toEqual({ category: "work", q: "Nuxt" });
+
+  await wrapper.get('[aria-label="Clear search"]').trigger("click");
+  await useRouter().push("/notes?category=work");
+  await flushPromises();
+  expect(wrapper.get("input").element.value).toBe("");
+  expect(endpoint()).toBe("/api/notes");
+  expect(query.value).toEqual({ category: "work", q: "" });
+});
+
 it("replaces a deleted category without changing the open note or other query parameters", async () => {
   const content = document.createElement("div");
   content.id = "content";

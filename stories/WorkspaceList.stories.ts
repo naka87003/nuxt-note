@@ -42,7 +42,7 @@ const meta = {
       const { state } = useWorkspace();
       watchEffect(() => {
         state.value.filter = "all";
-        state.value.notes.search = args.search;
+        state.value.search = args.search;
       });
 
       return { args };

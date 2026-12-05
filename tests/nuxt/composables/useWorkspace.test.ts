@@ -107,8 +107,8 @@ it("shares workspace state between consumers and uses the confirmation plugin", 
   );
 
   const { result: second } = await mountComposable(() => useWorkspace());
-  first.current.value.search = "Shared search";
-  expect(second.current.value.search).toBe("Shared search");
+  first.state.value.search = "Shared search";
+  expect(second.state.value.search).toBe("Shared search");
   first.state.value.editor.dirty = true;
   const decision = second.confirmEdits();
   const confirmation = useNuxtApp().$unsavedChanges;

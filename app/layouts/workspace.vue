@@ -8,7 +8,6 @@ const route = useRoute();
 const {
   state,
   mode,
-  current,
   filter,
   categoryId,
   selectedCategoryName,
@@ -35,7 +34,7 @@ const sidebarToggleIcon = computed(() =>
 const listQuery = useWorkspaceListQuery(
   mode,
   filter,
-  computed(() => current.value.search),
+  computed(() => state.value.search),
 );
 
 const [

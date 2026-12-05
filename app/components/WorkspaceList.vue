@@ -19,7 +19,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ retry: [] }>();
 
-const { mode, current, location, filter, createLocation } = useWorkspace();
+const { mode, state, location, filter, createLocation } = useWorkspace();
 
 const { data: categories } = useNuxtData<CategoriesResponse>(
   "workspace-categories",
@@ -50,13 +50,11 @@ const searchAriaLabel = computed(
 );
 
 const listDescription = computed(() =>
-  current.value.search
-    ? `Searching ${props.heading}`
-    : "Grouped by last updated",
+  state.value.search ? `Searching ${props.heading}` : "Grouped by last updated",
 );
 
 const emptyMessage = computed(() =>
-  current.value.search ? "No results found." : `No ${mode.value} here yet.`,
+  state.value.search ? "No results found." : `No ${mode.value} here yet.`,
 );
 
 const untitledLabel = computed(() =>
@@ -64,7 +62,7 @@ const untitledLabel = computed(() =>
 );
 
 const groups = computed(() =>
-  current.value.search
+  state.value.search
     ? [{ label: "Search results", notes: props.items }]
     : groupNotesByUpdatedAt(props.items, referenceDate.value),
 );
@@ -102,7 +100,7 @@ function itemCategory(item: WorkspaceItem) {
 }
 
 function clearSearch() {
-  current.value.search = "";
+  state.value.search = "";
   searchInput.value?.inputRef?.focus();
 }
 
@@ -134,7 +132,10 @@ function date(value: string) {
 <template>
   <section
     class="workspace-list"
-    :class="{ 'list-hidden': listCollapsed || editing, 'has-content': hasContent }"
+    :class="{
+      'list-hidden': listCollapsed || editing,
+      'has-content': hasContent,
+    }"
     aria-label="Content list"
   >
     <div class="list-controls">
@@ -182,14 +183,14 @@ function date(value: string) {
       </div>
       <UInput
         ref="searchInput"
-        v-model="current.search"
+        v-model="state.search"
         :maxlength="INPUT_LIMITS.search"
         :placeholder="searchPlaceholder"
         :aria-label="searchAriaLabel"
         class="w-full"
         :ui="{ base: 'max-md:min-h-11', trailing: 'pe-1' }"
       >
-        <template v-if="current.search.length" #trailing>
+        <template v-if="state.search.length" #trailing>
           <UButton
             type="button"
             color="neutral"
