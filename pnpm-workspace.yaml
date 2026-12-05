@@ -1,5 +1,11 @@
+skills:
+  dirs:
+    - .agents/skills
 allowBuilds:
   "@prisma/engines": true
   esbuild: true
   prisma: true
   vue-demi: true
+permissions:
+  ai:
+    skills: true
