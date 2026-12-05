@@ -27,7 +27,7 @@ export default defineNuxtConfig({
   vite: {
     optimizeDeps: {
       // Keep Shiki and its grammar engine in the same browser dependency bundle.
-      include: ["@comark/vue/plugins/shiki/core"],
+      include: ["@comark/plugin-shiki/core"],
     },
   },
   runtimeConfig: {

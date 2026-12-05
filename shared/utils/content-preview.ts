@@ -14,7 +14,7 @@ function nodeText(node: Node): string {
   const [, , ...children] = node;
   const text = children.map(nodeText).join("");
 
-  return inlineTags.has(node[0]) ? text : `${text} `;
+  return inlineTags.has(node[0]) ? text : ` ${text} `;
 }
 
 export async function contentPreview(content: string): Promise<string> {
