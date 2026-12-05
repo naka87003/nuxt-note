@@ -33,7 +33,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     mcpAllowedOrigins: "",
     openaiApiKey: "",
-    openaiModel: "gpt-6.1-sol",
+    openaiModel: "gpt-6.2-sol",
     public: {
       siteUrl: "https://nuxt-note.com",
     },

@@ -54,7 +54,7 @@ it("uses a created Note link to edit through the real model, despite an earlier 
 
   const result = await generateText({
     model: createOpenAI({ apiKey })(
-      process.env.NUXT_OPENAI_MODEL || "gpt-6.1-sol",
+      process.env.NUXT_OPENAI_MODEL || "gpt-6.2-sol",
     ),
     system: CHAT_NOTES_INSTRUCTIONS,
     tools: createChatNoteTools("fake-owner", "https://notes.example", {

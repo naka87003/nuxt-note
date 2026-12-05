@@ -102,9 +102,10 @@ for full hosted verification, including streaming recovery and physical devices.
 
 ## OpenAI connection
 
-Set `NUXT_OPENAI_API_KEY` in the ignored `.env` or the deployment's secret store. `NUXT_OPENAI_MODEL` defaults to `gpt-6.1-sol`; change it server-side when needed. No new OAuth or Supabase API keys are required. These settings are private runtime configuration; never place the key in `runtimeConfig.public`, browser storage, logs, or commits. Restart the server after changing local settings.
+Set `NUXT_OPENAI_API_KEY` in the ignored `.env` or the deployment's secret store. `NUXT_OPENAI_MODEL` is optional and overrides the default model in [`nuxt.config.ts`](../nuxt.config.ts). No new OAuth or Supabase API keys are required. These settings are private runtime configuration; never place the key in `runtimeConfig.public`, browser storage, logs, or commits. Restart the server after changing local settings.
 
-Answer and title generation use the same configured model and incur API usage.
+Chat replies, title generation, and note draft generation use the same configured
+model and incur API usage.
 Provider project limits and budgets apply to all requests sharing that project.
 Requests use `store: false`, which does not promise zero provider retention.
 See the [Chat specification](specification.md#chat-creation-and-ai-generation) for
