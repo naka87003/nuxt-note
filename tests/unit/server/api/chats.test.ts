@@ -135,12 +135,17 @@ describe("chat ownership and category assignment", () => {
       },
       { id: "empty", title: null, messages: [] },
     ]);
-    await expect(chats(event)).resolves.toEqual([
-      { id: "chat", title: "Question", preview: "How does Nuxt work?" },
-      { id: "empty", title: null, preview: "" },
-    ]);
+    await expect(chats(event)).resolves.toEqual({
+      items: [
+        { id: "chat", title: "Question", preview: "How does Nuxt work?" },
+        { id: "empty", title: null, preview: "" },
+      ],
+      nextOffset: null,
+    });
     expect(mocks.chat.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        take: 21,
+        skip: 0,
         select: expect.objectContaining({
           messages: {
             where: { role: "user" },
@@ -149,6 +154,25 @@ describe("chat ownership and category assignment", () => {
             select: { content: true },
           },
         }),
+      }),
+    );
+  });
+
+  it("returns the last page of chats using the default limit", async () => {
+    mocks.query.mockReturnValue({ offset: "20" });
+    mocks.chat.findMany.mockResolvedValue([
+      { id: "chat-21", title: "Chat", messages: [] },
+    ]);
+
+    await expect(chats(event)).resolves.toEqual({
+      items: [{ id: "chat-21", title: "Chat", preview: "" }],
+      nextOffset: null,
+    });
+    expect(mocks.chat.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: owner },
+        take: 21,
+        skip: 20,
       }),
     );
   });

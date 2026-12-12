@@ -247,6 +247,8 @@ try {
   );
   const beforeDraft = await (await api(path)).json();
   const notesBeforeDraft = await (await api("/api/notes")).json();
+  assert(Array.isArray(notesBeforeDraft.items));
+  assert.equal(notesBeforeDraft.nextOffset, null);
   const draftResponse = await api(path + "/note-draft", {});
   assert.equal(draftResponse.status, 200);
   const draftNote = await draftResponse.json();

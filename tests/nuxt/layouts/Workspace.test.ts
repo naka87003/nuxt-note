@@ -7,15 +7,28 @@ import Workspace from "~/layouts/workspace.vue";
 import CategoryNavigation from "~/components/CategoryNavigation.vue";
 import WorkspaceCategoryDialog from "~/components/WorkspaceCategoryDialog.vue";
 import type { useWorkspace } from "~/composables/useWorkspace";
-import type { CategoriesResponse } from "#shared/types/workspace";
+import type {
+  CategoriesResponse,
+  WorkspaceListPage,
+} from "#shared/types/workspace";
 
-const { fetchWorkspace, refreshWorkspace } = vi.hoisted(() => ({
+const { fetchWorkspace, refreshWorkspace, fetchPage } = vi.hoisted(() => ({
   fetchWorkspace: vi.fn(),
   refreshWorkspace: vi.fn(),
+  fetchPage: vi.fn(),
 }));
 
 mockNuxtImport("useFetch", () => fetchWorkspace);
 mockNuxtImport("refreshNuxtData", () => refreshWorkspace);
+mockNuxtImport(
+  "useRequestFetch",
+  () => () => (url: string, options: unknown) => {
+    // The auth plugin also uses this composable during Nuxt startup.
+    if (url === "/api/_auth/session") return Promise.resolve(null);
+
+    return fetchPage(url, options);
+  },
+);
 
 afterEach(() => {
   document.getElementById("content")?.remove();
@@ -24,6 +37,7 @@ afterEach(() => {
 beforeEach(() => {
   clearNuxtState();
   fetchWorkspace.mockReset();
+  fetchPage.mockReset();
   refreshWorkspace.mockReset().mockResolvedValue(undefined);
   useUserSession().session.value = {
     id: "test-session",
@@ -39,6 +53,7 @@ beforeEach(() => {
 async function mountWorkspace(
   route = "/notes?category=work",
   initialListStatus = "success",
+  nextOffset: number | null = null,
 ) {
   const categories = ref<CategoriesResponse>({
     items: [{ id: "work", name: "Work", _count: { notes: 1, chats: 0 } }],
@@ -49,30 +64,46 @@ async function mountWorkspace(
   const categoriesStatus = ref("success");
   const categoriesError = ref<Error | null>(null);
 
-  const items = ref([
-    {
-      id: "note-1",
-      title: "Example",
-      preview: "Body",
-      categoryId: "work",
-      updatedAt: new Date().toISOString(),
-    },
-  ]);
+  const firstPage = ref<WorkspaceListPage>({
+    items: [
+      {
+        id: "note-1",
+        title: "Example",
+        preview: "Body",
+        categoryId: "work",
+        updatedAt: new Date().toISOString(),
+      },
+    ],
+    nextOffset,
+  });
 
   const listStatus = ref(initialListStatus);
   const listError = ref<Error | null>(null);
-  fetchWorkspace.mockResolvedValueOnce({
+
+  const categoriesRequest = {
     data: categories,
     status: categoriesStatus,
     error: categoriesError,
     refresh: vi.fn(),
-  });
-  fetchWorkspace.mockResolvedValueOnce({
-    data: items,
+  };
+
+  const listRequest = {
+    data: firstPage,
     status: listStatus,
     error: listError,
     refresh: vi.fn(),
-  });
+  };
+
+  const initialListRequest = Promise.withResolvers<typeof listRequest>();
+  if (initialListStatus !== "pending") initialListRequest.resolve(listRequest);
+
+  fetchWorkspace
+    .mockReturnValueOnce(
+      Object.assign(Promise.resolve(categoriesRequest), categoriesRequest),
+    )
+    .mockReturnValueOnce(
+      Object.assign(initialListRequest.promise, listRequest),
+    );
 
   const wrapper = await mountSuspended(Workspace, {
     route,
@@ -98,25 +129,33 @@ async function mountWorkspace(
     categories,
     categoriesStatus,
     categoriesError,
-    items,
+    firstPage,
     listStatus,
     listError,
+    completeInitialListRequest() {
+      listStatus.value = "success";
+      initialListRequest.resolve(listRequest);
+    },
   };
 }
 
 it("shows loading until the first list request succeeds", async () => {
-  const { wrapper, listStatus } = await mountWorkspace("/notes", "pending");
+  const { wrapper, completeInitialListRequest } = await mountWorkspace(
+    "/notes",
+    "pending",
+  );
+
   expect(wrapper.find('[role="status"]').exists()).toBe(true);
   expect(wrapper.find(".content-list-item").exists()).toBe(false);
 
-  listStatus.value = "success";
+  completeInitialListRequest();
   await flushPromises();
   expect(wrapper.find('[role="status"]').exists()).toBe(false);
   expect(wrapper.find(".content-list-item").exists()).toBe(true);
 });
 
 it("keeps list nodes and scroll position during refreshes of the same query", async () => {
-  const { wrapper, items, listStatus } = await mountWorkspace("/chats");
+  const { wrapper, firstPage, listStatus } = await mountWorkspace("/chats");
   const list = wrapper.get(".list-scroll").element;
   const link = wrapper.get(".content-list-item").element;
   list.scrollTop = 180;
@@ -127,12 +166,150 @@ it("keeps list nodes and scroll position during refreshes of the same query", as
   expect(wrapper.get(".content-list-item").element).toBe(link);
   expect(list.scrollTop).toBe(180);
 
-  items.value = [{ ...items.value[0]!, title: "Updated title" }];
+  firstPage.value = {
+    items: [{ ...firstPage.value.items[0]!, title: "Updated title" }],
+    nextOffset: null,
+  };
   listStatus.value = "success";
   await flushPromises();
   expect(wrapper.get(".content-list-item").element).toBe(link);
   expect(wrapper.text()).toContain("Updated title");
   expect(list.scrollTop).toBe(180);
+});
+
+it("resets appended items and pagination after refreshing the same query", async () => {
+  const { wrapper, firstPage, listStatus } = await mountWorkspace(
+    "/notes?category=work",
+    "success",
+    20,
+  );
+
+  const item = firstPage.value.items[0]!;
+  fetchPage
+    .mockResolvedValueOnce({
+      items: [{ ...item, id: "note-21", title: "Older note" }],
+      nextOffset: 40,
+    })
+    .mockResolvedValueOnce({ items: [], nextOffset: null });
+
+  await wrapper.get(".list-scroll button").trigger("click");
+  await flushPromises();
+  expect(wrapper.text()).toContain("Older note");
+
+  listStatus.value = "pending";
+  await flushPromises();
+  expect(wrapper.text()).toContain("Older note");
+
+  firstPage.value = {
+    items: [{ ...item, title: "Refreshed note" }],
+    nextOffset: 20,
+  };
+  listStatus.value = "success";
+  await flushPromises();
+  expect(wrapper.text()).toContain("Refreshed note");
+  expect(wrapper.text()).not.toContain("Older note");
+
+  await wrapper.get(".list-scroll button").trigger("click");
+  await flushPromises();
+  expect(fetchPage).toHaveBeenCalledTimes(2);
+  expect(fetchPage).toHaveBeenLastCalledWith(
+    "/api/notes",
+    expect.objectContaining({
+      query: { category: "work", q: "", offset: 20 },
+    }),
+  );
+});
+
+it("automatically loads near the end, allows retry, and appends the last page once", async () => {
+  let onIntersection: IntersectionObserverCallback | undefined;
+  class TestIntersectionObserver {
+    constructor(
+      callback: IntersectionObserverCallback,
+      options?: IntersectionObserverInit,
+    ) {
+      if (
+        options?.root instanceof HTMLElement &&
+        options.root.matches(".list-scroll")
+      ) {
+        onIntersection = callback;
+      }
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+
+  vi.stubGlobal("IntersectionObserver", TestIntersectionObserver);
+
+  const { wrapper, firstPage } = await mountWorkspace(
+    "/notes?category=work",
+    "success",
+    20,
+  );
+
+  const firstItem = firstPage.value.items[0]!;
+  fetchPage.mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce({
+    items: [firstItem, { ...firstItem, id: "note-21", title: "Older note" }],
+    nextOffset: null,
+  });
+  Object.defineProperty(wrapper.get(".list-scroll").element, "clientHeight", {
+    value: 400,
+  });
+
+  const intersect = onIntersection!;
+  intersect(
+    [{ isIntersecting: true } as IntersectionObserverEntry],
+    {} as IntersectionObserver,
+  );
+  await flushPromises();
+
+  expect(wrapper.findAll(".content-list-item")).toHaveLength(1);
+  expect(wrapper.text()).toContain("Could not load more notes.");
+  await wrapper.get(".list-scroll button").trigger("click");
+  await flushPromises();
+
+  expect(fetchPage).toHaveBeenCalledTimes(2);
+  expect(fetchPage).toHaveBeenLastCalledWith(
+    "/api/notes",
+    expect.objectContaining({
+      query: { category: "work", q: "", offset: 20 },
+    }),
+  );
+  expect(wrapper.findAll(".content-list-item")).toHaveLength(2);
+  expect(wrapper.text()).toContain("Older note");
+  expect(wrapper.find(".list-scroll button").exists()).toBe(false);
+});
+
+it("discards an in-flight page when the category changes", async () => {
+  const { wrapper, firstPage, listStatus } = await mountWorkspace(
+    "/notes?category=work",
+    "success",
+    20,
+  );
+
+  const pendingPage = Promise.withResolvers<WorkspaceListPage>();
+  fetchPage.mockReturnValue(pendingPage.promise);
+  await wrapper.get(".list-scroll button").trigger("click");
+  const signal = fetchPage.mock.calls[0]![1].signal;
+
+  await useRouter().push("/notes?category=all");
+  await flushPromises();
+  expect(signal.aborted).toBe(true);
+
+  listStatus.value = "pending";
+  await flushPromises();
+
+  const item = firstPage.value.items[0]!;
+  firstPage.value = { items: [item], nextOffset: null };
+  listStatus.value = "success";
+  pendingPage.resolve({
+    items: [{ ...item, id: "old-page", title: "Old page" }],
+    nextOffset: null,
+  });
+  await flushPromises();
+
+  expect(wrapper.findAll(".content-list-item")).toHaveLength(1);
+  expect(wrapper.text()).not.toContain("Old page");
 });
 
 it("shares the list collapse state and starts each mode at the top", async () => {

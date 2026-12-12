@@ -1,8 +1,16 @@
 import { getAuthenticatedUserId } from "~~/server/utils/auth";
-import { listOwnedChats } from "~~/server/utils/chat-reads";
+import { searchOwnedChats } from "~~/server/utils/chat-reads";
+import { readContentPagination } from "~~/server/utils/content-query";
 
 export default defineEventHandler(async (event) => {
   const userId = await getAuthenticatedUserId(event);
 
-  return listOwnedChats(userId, getQuery(event));
+  const query = getQuery(event);
+
+  const { chats, nextOffset } = await searchOwnedChats(userId, {
+    ...query,
+    ...readContentPagination(query),
+  });
+
+  return { items: chats, nextOffset };
 });

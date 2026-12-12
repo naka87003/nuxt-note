@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useEventListener, useMediaQuery } from "@vueuse/core";
 import { assertNavigationSucceeded } from "~/utils/navigation";
-import type { WorkspaceItem } from "#shared/types/workspace";
 
 const route = useRoute();
 
@@ -31,48 +30,28 @@ const sidebarToggleIcon = computed(() =>
   sidebar.value ? "i-lucide-panel-left-close" : "i-lucide-panel-left-open",
 );
 
-const listQuery = useWorkspaceListQuery(
+const {
+  data: categories,
+  error: categoriesError,
+  status: categoriesStatus,
+  refresh: refreshCategories,
+} = useFetch("/api/categories", {
+  key: "workspace-categories",
+});
+
+const {
+  items,
+  error: listError,
+  refresh: refreshList,
+  listLoading,
+  hasMore,
+  loadingMore,
+  loadMoreFailed,
+  loadMore,
+} = useWorkspaceList(
   mode,
   filter,
   computed(() => state.value.search),
-);
-
-const [
-  {
-    data: categories,
-    error: categoriesError,
-    status: categoriesStatus,
-    refresh: refreshCategories,
-  },
-  { data: items, error: listError, status: listStatus, refresh: refreshList },
-] = await Promise.all([
-  useFetch("/api/categories", { key: "workspace-categories" }),
-  useFetch<WorkspaceItem[]>(() => `/api/${mode.value}`, {
-    query: listQuery,
-    key: "workspace-list",
-  }),
-]);
-
-const loadedListContext = shallowRef<{
-  mode: typeof mode.value;
-  query: typeof listQuery.value;
-}>();
-
-watch(
-  listStatus,
-  (status) => {
-    if (status === "success") {
-      loadedListContext.value = { mode: mode.value, query: listQuery.value };
-    }
-  },
-  { immediate: true },
-);
-
-const listLoading = computed(
-  () =>
-    listStatus.value === "pending" &&
-    (loadedListContext.value?.mode !== mode.value ||
-      loadedListContext.value?.query !== listQuery.value),
 );
 
 onMounted(() => {
@@ -83,15 +62,15 @@ onMounted(() => {
   });
 });
 
-const heading = computed(() =>
-  filter.value === "all"
-    ? mode.value === "notes"
-      ? "All notes"
-      : "All chats"
-    : filter.value === "uncategorized"
-      ? "Uncategorized"
-      : (selectedCategoryName.value ?? "Category"),
-);
+const heading = computed(() => {
+  if (filter.value === "all") {
+    return mode.value === "notes" ? "All notes" : "All chats";
+  }
+
+  if (filter.value === "uncategorized") return "Uncategorized";
+
+  return selectedCategoryName.value ?? "Category";
+});
 
 const isContent = computed(
   () => Boolean(route.params.id) || route.path.endsWith("/new"),
@@ -248,13 +227,17 @@ async function categorySaved(deletedCategoryId?: string) {
         />
       </aside>
       <WorkspaceList
-        :items="items ?? []"
+        :items="items"
         :heading="heading"
         :loading="listLoading"
         :failed="!!listError"
+        :has-more="hasMore"
+        :loading-more="loadingMore"
+        :load-more-failed="loadMoreFailed"
         :editing="isEditor"
         :has-content="isContent"
         @retry="refreshList()"
+        @load-more="loadMore"
       />
       <main class="workspace-content">
         <div v-if="!isEditor" class="pane-navigation">

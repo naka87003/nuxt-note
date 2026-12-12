@@ -152,7 +152,7 @@ describe("notes API ownership and validation", () => {
     },
   );
 
-  it("lists only the current user's notes with content for previews", async () => {
+  it("defaults to the first page of the current user's notes", async () => {
     await list(event);
     expect(mocks.findMany).toHaveBeenCalledWith({
       where: { userId: ownerId },
@@ -164,7 +164,44 @@ describe("notes API ownership and validation", () => {
         markdown: true,
       },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      take: 21,
+      skip: 0,
     });
+  });
+
+  it("returns the next offset for a filtered page of notes", async () => {
+    mocks.query.mockReturnValue({
+      category: "uncategorized",
+      limit: "1",
+      offset: "20",
+    });
+    mocks.findMany.mockResolvedValue([
+      { id: "note-21", title: "Note", markdown: "Hello" },
+      { id: "note-22", title: "Older", markdown: "World" },
+    ]);
+
+    await expect(list(event)).resolves.toEqual({
+      items: [{ id: "note-21", title: "Note", preview: "Hello" }],
+      nextOffset: 21,
+    });
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: ownerId, categoryId: null },
+        take: 2,
+        skip: 20,
+      }),
+    );
+  });
+
+  it.each([
+    { offset: "-1" },
+    { limit: "0" },
+    { limit: "51" },
+    { limit: ["1", "2"] },
+  ])("rejects invalid pagination %j", async (query) => {
+    mocks.query.mockReturnValue(query);
+    await expect(list(event)).rejects.toMatchObject({ statusCode: 400 });
+    expect(mocks.findMany).not.toHaveBeenCalled();
   });
 
   it("returns a plain text preview without exposing the full note body", async () => {
@@ -172,10 +209,13 @@ describe("notes API ownership and validation", () => {
       { id: "note", title: "Note", markdown: "# Hello\n\nA **useful** note." },
       { id: "empty", title: "Empty", markdown: "" },
     ]);
-    await expect(list(event)).resolves.toEqual([
-      { id: "note", title: "Note", preview: "Hello A useful note." },
-      { id: "empty", title: "Empty", preview: "" },
-    ]);
+    await expect(list(event)).resolves.toEqual({
+      items: [
+        { id: "note", title: "Note", preview: "Hello A useful note." },
+        { id: "empty", title: "Empty", preview: "" },
+      ],
+      nextOffset: null,
+    });
   });
 
   it("returns 404 for another user's or missing note", async () => {

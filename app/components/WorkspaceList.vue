@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useEventListener } from "@vueuse/core";
+import { useEventListener, useIntersectionObserver } from "@vueuse/core";
 import { INPUT_LIMITS } from "#shared/utils/input-limits";
 import { groupNotesByUpdatedAt } from "#shared/utils/note-date-groups";
 import type {
@@ -12,12 +12,15 @@ const props = defineProps<{
   heading: string;
   loading: boolean;
   failed: boolean;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  loadMoreFailed?: boolean;
   editing?: boolean;
   hasContent?: boolean;
   referenceDate?: string;
 }>();
 
-const emit = defineEmits<{ retry: [] }>();
+const emit = defineEmits<{ retry: []; loadMore: [] }>();
 
 const { mode, state, location, filter, createLocation } = useWorkspace();
 
@@ -29,6 +32,8 @@ const route = useRoute();
 const searchInput = useTemplateRef("searchInput");
 const hideListButton = useTemplateRef("hideListButton");
 const showListButton = useTemplateRef("showListButton");
+const listScroll = useTemplateRef("listScroll");
+const paginationFooter = useTemplateRef("paginationFooter");
 const listCollapsed = ref(false);
 const now = ref(new Date().toISOString());
 
@@ -36,7 +41,6 @@ const referenceDate = computed(
   () => new Date(props.referenceDate ?? now.value),
 );
 
-const itemCountLabel = computed(() => `${props.items.length} ${mode.value}`);
 const searchLabel = computed(() => `Search ${mode.value}`);
 
 const searchPlaceholder = computed(() =>
@@ -61,10 +65,41 @@ const untitledLabel = computed(() =>
   mode.value === "notes" ? "Untitled note" : "Untitled chat",
 );
 
+const newItemLabel = computed(() =>
+  mode.value === "notes" ? "New note" : "New Chat",
+);
+
 const groups = computed(() =>
   state.value.search
     ? [{ label: "Search results", notes: props.items }]
     : groupNotesByUpdatedAt(props.items, referenceDate.value),
+);
+
+const loadMoreLabel = computed(() => {
+  if (props.loadMoreFailed) return "Try again";
+
+  return props.loadingMore ? "Loading…" : "Load more";
+});
+
+watch(
+  () => props.loading,
+  (loading) => {
+    if (loading && listScroll.value) listScroll.value.scrollTop = 0;
+  },
+);
+
+useIntersectionObserver(
+  computed(() => {
+    if (props.loadingMore || props.loadMoreFailed) return null;
+
+    return paginationFooter.value;
+  }),
+  ([entry]) => {
+    if (entry?.isIntersecting && listScroll.value?.clientHeight) {
+      emit("loadMore");
+    }
+  },
+  { root: listScroll, rootMargin: "0px 0px 240px 0px" },
 );
 
 onMounted(() => {
@@ -165,21 +200,16 @@ function date(value: string) {
             />
           </UTooltip>
         </div>
-        <div class="list-heading-actions">
-          <span v-if="!loading" class="shrink-0 text-xs text-dimmed">
-            {{ itemCountLabel }}
-          </span>
-          <UButton
-            :to="createLocation(filter)"
-            color="neutral"
-            variant="outline"
-            icon="i-lucide-plus"
-            size="sm"
-            class="ms-auto shrink-0 font-bold"
-          >
-            {{ mode === "notes" ? "New note" : "New Chat" }}
-          </UButton>
-        </div>
+        <UButton
+          :to="createLocation(filter)"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-plus"
+          size="sm"
+          class="self-end font-bold"
+        >
+          {{ newItemLabel }}
+        </UButton>
       </div>
       <UInput
         ref="searchInput"
@@ -206,7 +236,7 @@ function date(value: string) {
         {{ listDescription }}
       </p>
     </div>
-    <div :key="mode" class="list-scroll" :aria-busy="loading">
+    <div ref="listScroll" :key="mode" class="list-scroll" :aria-busy="loading">
       <ContentLoading v-if="loading" class="flex-none px-0" />
       <UAlert
         v-else-if="failed"
@@ -257,6 +287,20 @@ function date(value: string) {
             </li>
           </ul>
         </section>
+        <div v-if="hasMore" ref="paginationFooter" class="pb-2 text-center">
+          <p v-if="loadMoreFailed" role="status" class="text-sm text-error">
+            Could not load more {{ mode }}.
+          </p>
+          <UButton
+            type="button"
+            color="neutral"
+            variant="ghost"
+            :loading="loadingMore"
+            @click="emit('loadMore')"
+          >
+            {{ loadMoreLabel }}
+          </UButton>
+        </div>
         <template #fallback>
           <ContentLoading class="flex-none px-0" />
         </template>
@@ -319,14 +363,6 @@ function date(value: string) {
   align-items: flex-start;
   gap: 12px;
   min-height: 32px;
-}
-.list-heading-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 36px;
 }
 .list-scroll {
   flex: 1;

@@ -14,3 +14,8 @@ export interface WorkspaceItem {
   categoryId: string | null;
   updatedAt: string;
 }
+
+export interface WorkspaceListPage {
+  items: WorkspaceItem[];
+  nextOffset: number | null;
+}

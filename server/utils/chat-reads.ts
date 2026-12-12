@@ -14,19 +14,7 @@ export async function searchOwnedChats(
   query: { q?: string; category?: string; limit: number; offset: number },
 ) {
   const { limit, offset } = query;
-  const chats = await listOwnedChats(userId, query, { limit, offset });
 
-  return {
-    chats: chats.slice(0, limit),
-    nextOffset: chats.length > limit ? offset + limit : null,
-  };
-}
-
-export async function listOwnedChats(
-  userId: string,
-  query: Record<string, unknown>,
-  page?: { limit: number; offset: number },
-) {
   const chats = await getPrisma().chat.findMany({
     where: { userId, ...contentQuery(query, "messages") },
     select: {
@@ -42,15 +30,19 @@ export async function listOwnedChats(
       },
     },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
-    ...(page ? { take: page.limit + 1, skip: page.offset } : {}),
+    take: limit + 1,
+    skip: offset,
   });
 
-  return Promise.all(
-    chats.map(async ({ messages, ...chat }) => ({
-      ...chat,
-      preview: await contentPreview(messages[0]?.content ?? ""),
-    })),
-  );
+  return {
+    chats: await Promise.all(
+      chats.slice(0, limit).map(async ({ messages, ...chat }) => ({
+        ...chat,
+        preview: await contentPreview(messages[0]?.content ?? ""),
+      })),
+    ),
+    nextOffset: chats.length > limit ? offset + limit : null,
+  };
 }
 
 // Tool reads must not recover or otherwise mutate generation state.
