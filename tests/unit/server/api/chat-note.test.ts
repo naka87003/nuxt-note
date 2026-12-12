@@ -204,27 +204,39 @@ describe("AI Note draft output", () => {
     expect(mocks.generate).toHaveBeenCalledTimes(1);
   });
 
-  it("shortens oversized content once instead of cutting Markdown", async () => {
-    const long = { title: "Long", markdown: "# " + "あ".repeat(3000) };
-    mocks.generate
-      .mockResolvedValueOnce(response(long))
-      .mockResolvedValueOnce(response(goodDraft));
-    await expect(
-      createChatNoteDraft(
-        history,
-        config,
-        new AbortController().signal,
-        emptyCategoryContext,
-      ),
-    ).resolves.toEqual({ ...goodDraft, categoryId: null });
-    expect(mocks.generate).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(mocks.generate.mock.calls[1]![0].prompt)).toMatchObject({
-      draft: long,
-    });
-    expect(mocks.generate.mock.calls[1]![0].instructions).toContain(
-      "Shorten the supplied note draft",
-    );
-  });
+  it.each([
+    { title: "😀".repeat(25), expectedTitle: "😀".repeat(25) },
+    { title: "😀".repeat(26), expectedTitle: goodDraft.title },
+  ])(
+    "shortens oversized Markdown once and keeps the title if it fits: $title",
+    async ({ title, expectedTitle }) => {
+      const long = { title, markdown: "# " + "あ".repeat(3000) };
+      mocks.generate
+        .mockResolvedValueOnce(response(long))
+        .mockResolvedValueOnce(response(goodDraft));
+      await expect(
+        createChatNoteDraft(
+          history,
+          config,
+          new AbortController().signal,
+          emptyCategoryContext,
+        ),
+      ).resolves.toEqual({
+        ...goodDraft,
+        title: expectedTitle,
+        categoryId: null,
+      });
+      expect(mocks.generate).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(mocks.generate.mock.calls[1]![0].prompt)).toMatchObject(
+        {
+          draft: long,
+        },
+      );
+      expect(mocks.generate.mock.calls[1]![0].instructions).toContain(
+        "Shorten the supplied note draft",
+      );
+    },
+  );
 
   it("counts Unicode characters, including Markdown and newlines, within 3000", async () => {
     const draft = {

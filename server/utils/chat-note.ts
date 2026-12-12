@@ -5,6 +5,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { noteContentSchema, noteContentShape } from "./input-schemas";
+import { NOTE_TITLE_INSTRUCTIONS } from "./note-instructions";
 
 export const NOTE_DRAFT_INPUT_LIMIT = 100_000;
 export const NOTE_DRAFT_TIMEOUT = 120_000;
@@ -30,7 +31,8 @@ const draftContentSchema = noteContentSchema.extend({
 const instructions =
   "Return only a JSON object with string fields title and markdown, without an outer code fence. " +
   `The title must be non-empty and at most ${INPUT_LIMITS.noteTitle} UTF-16 code units. ` +
-  `The markdown must be non-empty Markdown, at most 3000 Unicode characters and ${INPUT_LIMITS.noteBody} UTF-16 code units INCLUDING Markdown syntax and newlines; aim for 2600 characters. ` +
+  NOTE_TITLE_INSTRUCTIONS +
+  `The markdown must be non-empty Markdown, at most ${NOTE_DRAFT_BODY_LIMIT} Unicode characters and ${INPUT_LIMITS.noteBody} UTF-16 code units INCLUDING Markdown syntax and newlines; aim for 2600 characters. ` +
   "Use appropriate headings, bullets, conclusions, reasons, steps and useful code. " +
   "Reflect final corrections and decisions, distinguish unresolved questions and uncertainty, and never add information absent from the conversation. " +
   "Omit greetings and introductory commentary. Keep code fences complete. " +
@@ -51,6 +53,7 @@ export async function createChatNoteDraft(
 
   let prompt = JSON.stringify({ conversation: messages, ...categoryContext });
   let categoryId: string | null = null;
+  let preservedTitle: string | undefined;
 
   // One bounded shortening attempt; never truncate Markdown or accept incomplete output.
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -59,7 +62,7 @@ export async function createChatNoteDraft(
       instructions:
         (attempt === 0
           ? "Organize the supplied conversation into an independent, useful note in the conversation's language. "
-          : "Shorten the supplied note draft to fit the title and Markdown limits. Preserve its meaning, language, uncertainty and complete code blocks. ") +
+          : "Shorten the supplied note draft to fit the title and Markdown limits. Keep its title unchanged if it already fits. Preserve its meaning, language, uncertainty and complete code blocks. ") +
         instructions +
         (attempt === 0
           ? " Also return explicitCategoryId only if the user explicitly chose a category for this Note: use its existing ID, or null if they requested uncategorized or a category absent from the supplied list. Otherwise omit explicitCategoryId. " +
@@ -97,9 +100,13 @@ export async function createChatNoteDraft(
         ? existingId(selection.explicitCategoryId)
         : (existingId(categoryContext.chatCategoryId) ??
           existingId(selection.suggestedCategoryId));
+
+      if (noteContentShape.title.safeParse(title).success) {
+        preservedTitle = title;
+      }
     }
 
-    const draft = { title, markdown };
+    const draft = { title: preservedTitle ?? title, markdown };
     const content = draftContentSchema.safeParse(draft);
     if (content.success) return { ...content.data, categoryId };
     prompt = JSON.stringify({
