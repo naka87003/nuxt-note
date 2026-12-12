@@ -134,7 +134,7 @@ Code blocks in Note readers/previews and assistant messages offer a copy control
 
 ## Landing page responsiveness
 
-Use desktop, medium, and mobile compositions rather than shrinking the complete desktop page. Product previews must follow the application layout for the viewport: three columns on desktop, two columns at medium widths, and separate mobile reading/conversation screens below 768px. Decorative artwork can be shared with preserved aspect ratio. Stack the hero and AI sections below 1280px, stack feature cards below 960px, simplify navigation below 900px, and stack the primary/secondary calls to action below 768px. Use 32px medium-width and 16px mobile page gutters. Figma includes 1440px, 1024px, 768px, and 390px examples.
+Use desktop, medium, and mobile compositions rather than shrinking the complete desktop page. Product previews must follow the application layout for the viewport: three columns on desktop, two columns at medium widths, and separate mobile reading/conversation screens below 768px. Decorative artwork can be shared with preserved aspect ratio. Stack the hero and AI sections below 1280px, stack feature cards below 960px, simplify navigation below 900px, and stack the primary/secondary calls to action below 768px. Use 32px medium-width and 16px mobile page gutters.
 
 ## Data boundaries
 

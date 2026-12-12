@@ -2,24 +2,11 @@
 
 ## Designs
 
-The [Figma file](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n) contains
-editable screens, interaction states, and shared components on the Production page.
-Button, Input, Tabs, Select, Textarea, FormField, Badge, Avatar, and Modal
-instances reference the published
-[Nuxt UI v4 library](https://www.figma.com/design/UKhfIA0UGXuJHv0wNpyZW3).
-Use local components for Nuxt Note-specific content and layouts, including
-modal content and the workspace category drawer. Keep Figma and the implementation
-in sync manually.
+The Production page contains the representative screens, compact state examples,
+and shared components. [Nuxt Note in Figma](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n)
 
-- [Workspace](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=92-1008)
-- [Responsive layouts](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=106-1023)
-- [Landing page](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=92-1009)
-- [Landing page: desktop](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=475-4705), [1024px](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=514-4789), [768px](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=514-5326), [390px](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=514-5855) on the Production page
-- [Agent access](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=428-4067)
-- [Note editing and saving](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=364-3863)
-- [Chat generation and recovery](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=364-3864)
-- [Chat to Note](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=364-3865)
-- [Chat-to-Note mobile toolbar comparisons](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=196-1656)
+Use the published Nuxt UI v4 library for standard controls and local components
+for Nuxt Note-specific content and layouts.
 
 ## Responsibilities
 
@@ -36,10 +23,11 @@ implementation, and Figma need updates and which have been updated.
 
 ## Canvas organization and review
 
-Arrange screens on the left, flows and states in the middle, and shared components,
-assets, and Documentation on the right. Preserve node IDs when reorganizing so
-links remain valid. Use editable layers, shared components, and color/spacing/text
-styles. Use placeholders for account data and tokens.
+Keep representative screens, compact state examples, and shared components in
+separate sections. Document interaction rules in the specification. Move retired
+frames to Archive and preserve their node IDs so links remain valid. Use editable
+layers, shared components, and color, spacing, and text styles. Use placeholders
+for account data and tokens.
 
 Render desktop, medium, and mobile views to check overlap, clipping, text, and
 navigation. Use the [responsive specification](specification.md#responsive-interface)
