@@ -68,14 +68,6 @@ const noteCount = computed(() =>
   interactive.value ? 23 + Number(!!props.savedCategory) : 24,
 );
 
-const listCount = computed(() => {
-  if (props.savedCategory) return noteCount.value;
-
-  return (
-    categories.value.find((category) => category.name === "Nuxt")?.count ?? 0
-  );
-});
-
 const noteGroups = [
   {
     group: "Today",
@@ -246,10 +238,6 @@ const visibleGroups = computed(() =>
                 </span>
               </div>
               <div class="sample-list-actions">
-                <small>
-                  {{ listCount }}
-                  {{ isChat ? "chats" : "notes" }}
-                </small>
                 <span class="sample-outline">
                   + New {{ isChat ? "Chat" : "note" }}
                 </span>
@@ -521,9 +509,7 @@ small {
 }
 .sample-list-actions {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-end;
   margin-bottom: 8px;
 }
 .sample-hide-list {
