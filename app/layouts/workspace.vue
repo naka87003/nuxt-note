@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useEventListener, useMediaQuery } from "@vueuse/core";
 import { assertNavigationSucceeded } from "~/utils/navigation";
+import { workspaceToolbarKey } from "~/utils/workspace-toolbar";
 
 const route = useRoute();
 
@@ -20,6 +21,8 @@ useWorkspaceViewport(workspaceRoot);
 
 const drawer = ref(false);
 const sidebar = ref(true);
+const listCollapsed = ref(false);
+const listId = useId();
 const desktop = useMediaQuery("(min-width: 1280px)");
 
 watch(desktop, (matches) => {
@@ -79,6 +82,13 @@ const isContent = computed(
 const isEditor = computed(
   () => route.path === "/notes/new" || state.value.editor.active,
 );
+
+provide(workspaceToolbarKey, {
+  listId,
+  listCollapsed,
+  editing: isEditor,
+  backTo: computed(() => location(`/${mode.value}`)),
+});
 
 const selectedCategoryMissing = computed(() =>
   Boolean(
@@ -227,6 +237,7 @@ async function categorySaved(deletedCategoryId?: string) {
         />
       </aside>
       <WorkspaceList
+        :id="listId"
         :items="items"
         :heading="heading"
         :loading="listLoading"
@@ -234,24 +245,12 @@ async function categorySaved(deletedCategoryId?: string) {
         :has-more="hasMore"
         :loading-more="loadingMore"
         :load-more-failed="loadMoreFailed"
-        :editing="isEditor"
+        :collapsed="listCollapsed || isEditor"
         :has-content="isContent"
         @retry="refreshList()"
         @load-more="loadMore"
       />
       <main class="workspace-content">
-        <div v-if="!isEditor" class="pane-navigation">
-          <UButton
-            :to="location(`/${mode}`)"
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            class="mobile-back"
-            aria-label="Back to list"
-          >
-            Back
-          </UButton>
-        </div>
         <slot />
       </main>
     </div>
@@ -343,11 +342,6 @@ async function categorySaved(deletedCategoryId?: string) {
   min-height: 0;
   overflow: hidden;
 }
-.pane-navigation {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-}
 /* Slideover content is teleported outside the layout DOM. */
 :global(.category-drawer) {
   top: 64px;
@@ -355,8 +349,7 @@ async function categorySaved(deletedCategoryId?: string) {
   width: min(320px, calc(100vw - 44px));
   background: var(--ui-bg-muted);
 }
-.workspace-menu,
-.mobile-back {
+.workspace-menu {
   display: none;
 }
 @media (max-width: 1279px) {
@@ -375,30 +368,12 @@ async function categorySaved(deletedCategoryId?: string) {
   .has-content .workspace-content {
     display: flex;
   }
-  .mobile-back {
-    display: inline-flex;
-    min-height: 44px;
-  }
-  .pane-navigation {
-    min-height: 44px;
-  }
   .workspace-header :deep(button),
   .workspace-header :deep(a:not(.workspace-brand)) {
     min-height: 44px;
   }
   .workspace-menu {
     min-width: 44px;
-  }
-  .has-content .pane-navigation {
-    position: absolute;
-    z-index: 10;
-    top: 0;
-    left: 0;
-  }
-  .has-content
-    .workspace-content:has(.note-reader, .chat-session)
-    > .pane-navigation {
-    top: 8px;
   }
 }
 @media (max-width: 639px) {

@@ -1,11 +1,12 @@
 import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ref } from "vue";
+import { h, ref } from "vue";
 import { clearNuxtState, useRouter, useState, useUserSession } from "#imports";
 import Workspace from "~/layouts/workspace.vue";
 import CategoryNavigation from "~/components/CategoryNavigation.vue";
 import WorkspaceCategoryDialog from "~/components/WorkspaceCategoryDialog.vue";
+import WorkspaceToolbar from "~/components/WorkspaceToolbar.vue";
 import type { useWorkspace } from "~/composables/useWorkspace";
 import type {
   CategoriesResponse,
@@ -107,6 +108,7 @@ async function mountWorkspace(
 
   const wrapper = await mountSuspended(Workspace, {
     route,
+    slots: { default: () => h(WorkspaceToolbar) },
     global: {
       stubs: {
         AppBrand: true,
@@ -315,8 +317,16 @@ it("discards an in-flight page when the category changes", async () => {
 it("shares the list collapse state and starts each mode at the top", async () => {
   const { wrapper } = await mountWorkspace();
   wrapper.get(".list-scroll").element.scrollTop = 180;
+  const content = wrapper.get("main .workspace-toolbar");
+  const toggle = content.get('[aria-label="Hide list"]');
 
-  await wrapper.get('[aria-label="Hide list"]').trigger("click");
+  expect(toggle.attributes("aria-controls")).toBe(
+    wrapper.get(".workspace-list").attributes("id"),
+  );
+  expect(toggle.attributes("aria-expanded")).toBe("true");
+  await toggle.trigger("click");
+  expect(content.get('[aria-label="Show list"]').element).toBe(toggle.element);
+  expect(toggle.attributes("aria-expanded")).toBe("false");
   expect(wrapper.get(".workspace-list").classes()).toContain("list-hidden");
 
   await useRouter().push("/chats?category=work");
@@ -340,7 +350,7 @@ it("hides the list and its reopen button while editing a note", async () => {
   expect(wrapper.get(".workspace-list").classes()).toEqual(
     expect.arrayContaining(["has-content", "list-hidden"]),
   );
-  expect(wrapper.find('[aria-label="Show list"]').exists()).toBe(false);
+  expect(wrapper.find(".list-toggle").exists()).toBe(false);
 
   await useRouter().push("/notes?category=work");
   await flushPromises();
@@ -349,7 +359,7 @@ it("hides the list and its reopen button while editing a note", async () => {
 
   await useRouter().push("/notes/new?category=work");
   await flushPromises();
-  expect(wrapper.find('[aria-label="Show list"]').exists()).toBe(false);
+  expect(wrapper.find(".list-toggle").exists()).toBe(false);
 
   await useRouter().push("/notes?category=work");
   await flushPromises();

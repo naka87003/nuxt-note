@@ -66,15 +66,17 @@ it("shows loading before opening a note and keeps its content during background 
     global: { stubs: { MarkdownContent: true, UIcon: true } },
   });
 
+  const toolbar = wrapper.get(".workspace-toolbar");
   expect(wrapper.get('[role="status"]').text()).toBe("Loading…");
-  expect(wrapper.find(".note-reader-actions").exists()).toBe(false);
+  expect(toolbar.text()).not.toContain("Edit");
 
   data.value = note;
   status.value = "success";
   await flushPromises();
   expect(wrapper.find('[role="status"]').exists()).toBe(false);
   expect(wrapper.text()).toContain("Next note");
-  expect(wrapper.find(".note-reader-actions").exists()).toBe(true);
+  expect(wrapper.get(".workspace-toolbar").element).toBe(toolbar.element);
+  expect(toolbar.text()).toContain("Edit");
 
   const article = wrapper.get("article").element;
   status.value = "pending";

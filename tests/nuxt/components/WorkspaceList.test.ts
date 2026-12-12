@@ -1,4 +1,4 @@
-import { mockComponent, mountSuspended } from "@nuxt/test-utils/runtime";
+import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSSRApp, nextTick } from "vue";
 import { renderToString } from "vue/server-renderer";
@@ -10,8 +10,6 @@ import {
   useUserSession,
 } from "#imports";
 import WorkspaceList from "~/components/WorkspaceList.vue";
-
-mockComponent("UTooltip", { template: "<span><slot /></span>" });
 
 const item = {
   id: "item-1",
@@ -60,23 +58,6 @@ function mountList(
 }
 
 describe("WorkspaceList", () => {
-  it("moves focus to the visible list toggle after closing and reopening", async () => {
-    const wrapper = await mountList({
-      props: baseProps,
-      route: "/notes",
-      attachTo: document.body,
-    });
-
-    const hide = wrapper.get<HTMLButtonElement>('[aria-label="Hide list"]');
-    hide.element.focus();
-    await hide.trigger("click");
-    const show = wrapper.get('[aria-label="Show list"]');
-    expect(document.activeElement).toBe(show.element);
-
-    await show.trigger("click");
-    expect(document.activeElement).toBe(hide.element);
-  });
-
   it("server-renders the list controls and loading fallback without date groups or items", async () => {
     const nuxtApp = useNuxtApp();
 

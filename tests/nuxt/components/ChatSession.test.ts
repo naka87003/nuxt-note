@@ -241,12 +241,36 @@ describe("ChatSession", () => {
   it("prefills a new chat with a Note link and waits for the user's question", async () => {
     flow.persisted.value = false;
     mocks.refresh.mockImplementation(() => async () => null);
+
+    useUserSession().session.value = {
+      id: "test-session",
+      user: {
+        id: "owner",
+        githubLogin: "fixture",
+        name: "Fixture",
+        avatarUrl: "",
+      },
+    };
+
     const link = "https://example.com/notes/note-1\n\n";
 
+    const { data: categories } = useNuxtData<CategoriesResponse>(
+      "workspace-categories",
+    );
+
+    categories.value = {
+      items: [{ id: "work", name: "Work", _count: { notes: 0, chats: 0 } }],
+      totals: { notes: 0, chats: 0 },
+      uncategorized: { notes: 0, chats: 0 },
+    };
+
     const wrapper = await mountSuspended(ChatSession, {
+      route: "/chats/new?category=work",
       props: { chatId: "", initialDraft: link },
     });
 
+    const toolbar = wrapper.get(".workspace-toolbar");
+    expect(toolbar.get('[aria-label="Category: Work"]').text()).toBe("Work");
     expect(wrapper.get("textarea").element.value).toBe(link);
     expect(flow.send).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();

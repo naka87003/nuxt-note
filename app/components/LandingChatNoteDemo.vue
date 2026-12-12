@@ -204,6 +204,11 @@ async function go(next: Step) {
         <div class="demo-content">
           <div v-if="showingChat" class="demo-chat" :inert="step !== 'chat'">
             <div class="chat-actions">
+              <UIcon
+                name="i-lucide-panel-left-close"
+                class="me-auto size-5 shrink-0 text-dimmed/80"
+                aria-hidden="true"
+              />
               <UButton
                 type="button"
                 color="primary"
@@ -303,6 +308,11 @@ async function go(next: Step) {
           <div v-if="step === 'done'" class="demo-saved">
             <div class="note-reader-toolbar shrink-0">
               <span class="demo-saved-label">
+                <UIcon
+                  name="i-lucide-panel-left-close"
+                  class="me-2 size-5 shrink-0 text-dimmed/80"
+                  aria-hidden="true"
+                />
                 <LandingDemoSuccess /> Saved to Notes
               </span>
               <UButton

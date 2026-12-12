@@ -67,11 +67,13 @@ const visibleView = computed({
 
 <template>
   <form class="note-editor" @submit.prevent="submit">
-    <div class="note-editor-actions">
-      <component :is="headingTag ?? 'h1'" class="font-medium">
-        {{ note ? "Edit note" : "New note" }}
-      </component>
-      <span class="note-save-status text-xs text-dimmed" role="status">
+    <WorkspaceToolbar>
+      <template #leading>
+        <component :is="headingTag ?? 'h1'" class="shrink-0 font-medium">
+          {{ note ? "Edit note" : "New note" }}
+        </component>
+      </template>
+      <span class="text-xs text-dimmed" role="status">
         {{ dirty ? "Unsaved changes" : "" }}
       </span>
       <UButton
@@ -88,7 +90,7 @@ const visibleView = computed({
           Save
         </UButton>
       </slot>
-    </div>
+    </WorkspaceToolbar>
     <UAlert
       v-if="failure"
       title="Save failed"
@@ -199,17 +201,6 @@ const visibleView = computed({
   padding: 0;
   overflow: auto;
 }
-.note-editor-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 24px;
-  border-bottom: 1px solid var(--ui-border);
-}
-.note-save-status {
-  margin-left: auto;
-}
 .note-editor-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -305,14 +296,10 @@ const visibleView = computed({
   .note-view-tabs :deep(.note-view-tab-indicator) {
     top: 8px;
   }
-  .note-editor-actions,
   .note-editor-fields,
   .note-source-pane,
   .note-preview-pane {
     padding: 16px;
-  }
-  .note-editor-actions :deep(button) {
-    min-height: 44px;
   }
   .note-editor-panes[data-view="split"] > * {
     width: 100%;

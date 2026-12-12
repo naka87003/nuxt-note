@@ -15,7 +15,7 @@ const props = defineProps<{
   hasMore?: boolean;
   loadingMore?: boolean;
   loadMoreFailed?: boolean;
-  editing?: boolean;
+  collapsed?: boolean;
   hasContent?: boolean;
   referenceDate?: string;
 }>();
@@ -30,11 +30,8 @@ const { data: categories } = useNuxtData<CategoriesResponse>(
 
 const route = useRoute();
 const searchInput = useTemplateRef("searchInput");
-const hideListButton = useTemplateRef("hideListButton");
-const showListButton = useTemplateRef("showListButton");
 const listScroll = useTemplateRef("listScroll");
 const paginationFooter = useTemplateRef("paginationFooter");
-const listCollapsed = ref(false);
 const now = ref(new Date().toISOString());
 
 const referenceDate = computed(
@@ -139,18 +136,6 @@ function clearSearch() {
   searchInput.value?.inputRef?.focus();
 }
 
-async function toggleList() {
-  listCollapsed.value = !listCollapsed.value;
-  await nextTick();
-
-  const button = (listCollapsed.value ? showListButton : hideListButton).value;
-  const element = button?.$el;
-
-  if (element instanceof HTMLButtonElement) {
-    element.focus({ preventScroll: true });
-  }
-}
-
 function date(value: string) {
   const updatedAt = new Date(value);
   const oneYearAgo = new Date(referenceDate.value);
@@ -168,45 +153,26 @@ function date(value: string) {
   <section
     class="workspace-list"
     :class="{
-      'list-hidden': listCollapsed || editing,
+      'list-hidden': collapsed,
       'has-content': hasContent,
     }"
     aria-label="Content list"
   >
     <div class="list-controls">
       <div class="list-heading">
-        <div class="list-heading-title">
-          <h1
-            class="min-w-0 flex-1 line-clamp-2 text-xl font-semibold wrap-anywhere"
-            :title="heading"
-          >
-            {{ heading }}
-          </h1>
-          <UTooltip text="Hide list" ignore-non-keyboard-focus>
-            <UButton
-              ref="hideListButton"
-              type="button"
-              icon="i-lucide-panel-left-close"
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              class="group list-toggle size-8 shrink-0"
-              :ui="{
-                leadingIcon:
-                  'size-5 text-dimmed/80 transition-colors group-hover:text-default group-focus-visible:text-default',
-              }"
-              aria-label="Hide list"
-              @click="toggleList"
-            />
-          </UTooltip>
-        </div>
+        <h1
+          class="line-clamp-2 max-w-full text-xl font-semibold wrap-anywhere"
+          :title="heading"
+        >
+          {{ heading }}
+        </h1>
         <UButton
           :to="createLocation(filter)"
           color="neutral"
           variant="outline"
           icon="i-lucide-plus"
           size="sm"
-          class="self-end font-bold"
+          class="ms-auto shrink-0 font-bold"
         >
           {{ newItemLabel }}
         </UButton>
@@ -307,29 +273,6 @@ function date(value: string) {
       </ClientOnly>
     </div>
   </section>
-  <div v-if="listCollapsed && !editing" class="workspace-list-rail">
-    <UTooltip
-      text="Show list"
-      :content="{ side: 'right' }"
-      ignore-non-keyboard-focus
-    >
-      <UButton
-        ref="showListButton"
-        type="button"
-        icon="i-lucide-panel-left-open"
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        class="group size-8 shrink-0"
-        :ui="{
-          leadingIcon:
-            'size-5 text-dimmed/80 transition-colors group-hover:text-default group-focus-visible:text-default',
-        }"
-        aria-label="Show list"
-        @click="toggleList"
-      />
-    </UTooltip>
-  </div>
 </template>
 
 <style scoped>
@@ -341,28 +284,15 @@ function date(value: string) {
   min-width: 0;
   border-right: 1px solid var(--ui-border);
 }
-.workspace-list-rail {
-  display: flex;
-  flex: 0 0 40px;
-  flex-direction: column;
-  align-items: center;
-  padding: 16px 4px;
-  box-shadow: inset -1px 0 var(--ui-border);
-}
 .list-controls {
   padding: 16px 16px 8px;
 }
 .list-heading {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   margin-bottom: 8px;
-}
-.list-heading-title {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-height: 32px;
 }
 .list-scroll {
   flex: 1;
@@ -396,8 +326,6 @@ function date(value: string) {
   }
 }
 @media (max-width: 767px) {
-  .list-toggle,
-  .workspace-list-rail,
   .workspace-list.has-content {
     display: none;
   }

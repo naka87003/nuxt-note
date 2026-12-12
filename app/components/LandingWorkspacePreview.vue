@@ -232,13 +232,10 @@ const visibleGroups = computed(() =>
           <div v-if="!hideList" class="sample-list" aria-hidden="true">
             <div class="list-top">
               <div class="sample-list-heading">
-                <strong>{{ savedCategory ? "All notes" : "Nuxt" }}</strong>
-                <span class="sample-hide-list">
-                  <UIcon name="i-lucide-panel-left-close" />
-                </span>
-              </div>
-              <div class="sample-list-actions">
-                <span class="sample-outline">
+                <strong class="line-clamp-2 max-w-full wrap-anywhere">
+                  {{ savedCategory ? "All notes" : "Nuxt" }}
+                </strong>
+                <span class="sample-outline ms-auto shrink-0">
                   + New {{ isChat ? "Chat" : "note" }}
                 </span>
               </div>
@@ -269,6 +266,11 @@ const visibleGroups = computed(() =>
             <div class="sample-content">
               <div class="sample-toolbar">
                 <span class="back-label">← Back</span>
+                <UIcon
+                  v-if="!hideList"
+                  name="i-lucide-panel-left-close"
+                  class="me-auto size-5 shrink-0 text-dimmed/80 max-md:hidden"
+                />
                 <div class="sample-actions">
                   <span v-if="isChat" class="sample-primary">
                     Generate draft
@@ -496,33 +498,14 @@ small {
 }
 .sample-list-heading {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  min-height: 32px;
-  margin-bottom: 10px;
-}
-.sample-list-heading strong {
-  flex: 1;
-  min-width: 0;
-  font-size: 20px;
-  overflow-wrap: anywhere;
-}
-.sample-list-actions {
-  display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   margin-bottom: 8px;
 }
-.sample-hide-list {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 32px;
-  height: 32px;
-  color: color-mix(in oklab, var(--ui-text-dimmed) 80%, transparent);
-}
-.sample-hide-list .iconify {
-  width: 16px;
-  height: 16px;
+.sample-list-heading strong {
+  font-size: 20px;
+  line-height: 28px;
 }
 .sample-search {
   border: 1px solid var(--ui-border-accented);
@@ -559,6 +542,7 @@ small {
   flex-shrink: 0;
   justify-content: flex-end;
   align-items: center;
+  gap: 8px;
   min-height: 64px;
   padding: 12px 24px;
   border-bottom: 1px solid var(--ui-border);

@@ -140,6 +140,42 @@ async function remove() {
 
 <template>
   <div class="note-page">
+    <WorkspaceToolbar v-if="!(editing && note)">
+      <template v-if="note">
+        <UButton
+          color="primary"
+          variant="solid"
+          class="min-w-20"
+          @click="editing = true"
+        >
+          Edit
+        </UButton>
+        <UButton
+          :to="{
+            path: '/chats/new',
+            query: {
+              category: note.categoryId ?? 'uncategorized',
+              note: note.id,
+            },
+          }"
+          color="neutral"
+          variant="soft"
+          icon="i-lucide-message-circle"
+          :ui="{ leadingIcon: 'size-4' }"
+        >
+          Ask AI
+        </UButton>
+        <UButton
+          color="neutral"
+          variant="soft"
+          class="min-w-16"
+          :disabled="busy || !!error"
+          @click="startDeletion"
+        >
+          Delete
+        </UButton>
+      </template>
+    </WorkspaceToolbar>
     <ContentLoading
       v-if="!note && (status === 'idle' || status === 'pending')"
     />
@@ -192,44 +228,6 @@ async function remove() {
         </template>
       </UAlert>
       <article v-else-if="note" class="note-reader-article">
-        <div class="note-reader-toolbar">
-          <div
-            class="flex max-w-full flex-wrap justify-end gap-2 note-reader-actions"
-          >
-            <UButton
-              color="primary"
-              variant="solid"
-              class="min-w-20"
-              @click="editing = true"
-            >
-              Edit
-            </UButton>
-            <UButton
-              :to="{
-                path: '/chats/new',
-                query: {
-                  category: note.categoryId ?? 'uncategorized',
-                  note: note.id,
-                },
-              }"
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-message-circle"
-              :ui="{ leadingIcon: 'size-4' }"
-            >
-              Ask AI
-            </UButton>
-            <UButton
-              color="neutral"
-              variant="soft"
-              class="min-w-16"
-              :disabled="busy || !!error"
-              @click="startDeletion"
-            >
-              Delete
-            </UButton>
-          </div>
-        </div>
         <div class="note-reader-body space-y-6">
           <p
             class="note-reader-meta flex flex-wrap items-baseline gap-x-1 text-xs text-dimmed"
@@ -321,15 +319,6 @@ async function remove() {
 .note-reader {
   overflow-y: auto;
 }
-.note-reader-toolbar {
-  display: flex;
-  align-items: center;
-  min-height: 64px;
-  padding: 12px 24px;
-  border-bottom: 1px solid var(--ui-border);
-  justify-content: flex-end;
-  flex-shrink: 0;
-}
 .note-reader-meta {
   overflow-wrap: anywhere;
 }
@@ -345,18 +334,11 @@ async function remove() {
   margin: 32px;
 }
 @media (max-width: 767px) {
-  .note-reader-actions :deep(button),
-  .note-reader-actions :deep(a) {
-    min-height: 44px;
-  }
   .note-reader-body {
     padding: 16px;
   }
   .note-reader-error {
-    margin: 60px 16px 16px;
-  }
-  .note-reader-toolbar {
-    padding: 8px 16px 8px 72px;
+    margin: 16px;
   }
 }
 </style>

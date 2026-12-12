@@ -309,27 +309,12 @@ async function remove() {
 
 <template>
   <div class="chat-page">
-    <ContentLoading
-      v-if="!chat && chatId && (status === 'idle' || status === 'pending')"
-    />
-    <UAlert
-      v-else-if="error && !chat"
-      title="Could not open this chat"
-      color="error"
-      class="m-4 w-auto"
-    >
-      <template #description>
-        <UButton color="neutral" variant="link" @click="refresh()">
-          Try again
-        </UButton>
-      </template>
-    </UAlert>
-    <div v-else-if="chat" class="chat-session">
-      <div class="chat-actions">
+    <WorkspaceToolbar>
+      <template v-if="chat">
         <UButton
           color="primary"
           variant="solid"
-          class="min-w-20"
+          class="min-w-20 shrink-0"
           :disabled="!canCreateNote"
           @click="confirmNote"
         >
@@ -363,7 +348,36 @@ async function remove() {
             Delete
           </UButton>
         </div>
-      </div>
+      </template>
+      <UBadge
+        v-else-if="!chatId && !error && selectedCategoryName"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-folder"
+        class="new-chat-category"
+        :title="selectedCategoryName"
+        :aria-label="`Category: ${selectedCategoryName}`"
+        :ui="{ leadingIcon: 'size-4 shrink-0 text-dimmed' }"
+      >
+        <span class="min-w-0 truncate">{{ selectedCategoryName }}</span>
+      </UBadge>
+    </WorkspaceToolbar>
+    <ContentLoading
+      v-if="!chat && chatId && (status === 'idle' || status === 'pending')"
+    />
+    <UAlert
+      v-else-if="error && !chat"
+      title="Could not open this chat"
+      color="error"
+      class="m-4 w-auto"
+    >
+      <template #description>
+        <UButton color="neutral" variant="link" @click="refresh()">
+          Try again
+        </UButton>
+      </template>
+    </UAlert>
+    <div v-else-if="chat" class="chat-session">
       <div ref="messagePane" class="chat-messages" @scroll="onScroll">
         <div ref="messageContent" class="chat-inner space-y-6">
           <h1 class="text-2xl font-semibold wrap-break-word">
@@ -455,18 +469,6 @@ async function remove() {
       </div>
     </div>
     <div v-else class="new-chat">
-      <UBadge
-        v-if="selectedCategoryName"
-        color="neutral"
-        variant="outline"
-        icon="i-lucide-folder"
-        class="new-chat-category"
-        :title="selectedCategoryName"
-        :aria-label="`Category: ${selectedCategoryName}`"
-        :ui="{ leadingIcon: 'size-4 shrink-0 text-dimmed' }"
-      >
-        <span class="min-w-0 truncate">{{ selectedCategoryName }}</span>
-      </UBadge>
       <div class="new-chat-content">
         <UAlert
           v-if="generationFailure"
@@ -598,19 +600,7 @@ async function remove() {
 </template>
 
 <style scoped>
-.chat-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-height: 64px;
-  padding: 12px 24px;
-  border-bottom: 1px solid var(--ui-border);
-  justify-content: flex-end;
-  flex-shrink: 0;
-}
 .new-chat {
-  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -619,10 +609,8 @@ async function remove() {
   padding: 16px 32px;
 }
 .new-chat-category {
-  position: absolute;
-  top: 12px;
-  right: 32px;
-  max-width: calc(100% - 64px);
+  min-width: 0;
+  max-width: 100%;
   gap: 6px;
   padding: 6px 10px;
   border-radius: 6px;
@@ -698,24 +686,11 @@ async function remove() {
   box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
 }
 @media (max-width: 767px) {
-  .chat-actions :deep(button) {
-    min-height: 44px;
-  }
-  .chat-actions {
-    padding: 8px 16px 8px 72px;
-  }
-  .chat-actions :deep(> button) {
-    flex-shrink: 0;
-  }
   .chat-category-prefix {
     display: none;
   }
   .new-chat {
     padding: 8px;
-  }
-  .new-chat-category {
-    right: 16px;
-    max-width: calc(100% - 88px);
   }
   .chat-inner {
     padding: 16px;

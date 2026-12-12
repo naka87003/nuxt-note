@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@nuxtjs/storybook";
 import { useNuxtData } from "#imports";
-import { expect, userEvent, within } from "storybook/test";
 import { watchEffect } from "vue";
 import type { CategoriesResponse } from "#shared/types/workspace";
 import { useWorkspace } from "~/composables/useWorkspace";
@@ -97,21 +96,6 @@ export const WithNotes: Story = {
         updatedAt: "2026-08-01T06:00:00",
       },
     ],
-  },
-};
-
-export const Collapsed: Story = {
-  args: WithNotes.args,
-  parameters: { chromatic: { viewports: [1280] } },
-  play: async ({ canvasElement }) => {
-    const viewport = canvasElement.ownerDocument.defaultView;
-    if (viewport?.matchMedia("(max-width: 767px)").matches) return;
-
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Hide list" }));
-    const showList = await canvas.findByRole("button", { name: "Show list" });
-    await expect(showList).toBeVisible();
-    showList.blur();
   },
 };
 

@@ -77,6 +77,9 @@ describe("NoteEditorForm", () => {
 
   it("emits save and cancel when available", async () => {
     const wrapper = await mountSuspended(NoteEditorForm, { props: baseProps });
+    const toolbar = wrapper.get("form .workspace-toolbar");
+    expect(toolbar.get("h1").text()).toBe("New note");
+    expect(toolbar.get('button[type="submit"]').text()).toBe("Save");
     await wrapper.get("form").trigger("submit");
     expect(wrapper.emitted("save")).toHaveLength(1);
     await wrapper.get('button[type="button"]').trigger("click");
