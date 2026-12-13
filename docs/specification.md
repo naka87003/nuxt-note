@@ -50,7 +50,7 @@ Notes remains the main workspace. One shared Category model organizes notes and 
 - A note or conversation cannot be assigned to another user's category. APIs must validate both the content owner and category owner; renaming and deletion must also be owner-scoped.
 - Switching Notes / Chat preserves the selected category or the Uncategorized filter; the All view maps to All notes / All chats. Close the mobile drawer after a successful switch. Unsaved-note confirmation must succeed before changing routes or filters.
 - Show counts for the active workspace only (note counts in Notes, conversation counts in Chat). Sort the shared category list by nameKey ascending, breaking ties with id, so both workspaces use the same order.
-- Header New note / New Chat starts in Uncategorized. Creation from a list or Notes empty state inherits its category; All and Uncategorized create uncategorized items. Opening an existing conversation uses that conversation's category as the current filter. Reassignment updates categoryId only and preserves content.
+- Header New note / New Chat starts in Uncategorized. Creation from a list or Notes empty state inherits its category; All and Uncategorized create uncategorized items. Opening an existing note or conversation preserves the current list filter. Reassignment updates categoryId only, preserves content, and switches the list to the destination category.
 
 ## Chat creation and AI generation
 

@@ -108,12 +108,7 @@ useIntersectionObserver(
 );
 
 function itemLocation(item: WorkspaceItem) {
-  const category =
-    mode.value === "chats"
-      ? (item.categoryId ?? "uncategorized")
-      : filter.value;
-
-  return location(`/${mode.value}/${item.id}`, category);
+  return location(`/${mode.value}/${item.id}`);
 }
 
 function itemTitle(item: WorkspaceItem) {

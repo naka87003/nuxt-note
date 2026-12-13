@@ -86,9 +86,8 @@ function categoryMenuItems(
         :aria-current="filter === item.id ? 'page' : undefined"
         @click="emit('select', item.id)"
       >
-        <UIcon :name="item.icon" class="size-5 shrink-0" /><span
-          class="flex-1 text-left"
-        >
+        <UIcon :name="item.icon" class="size-5 shrink-0" />
+        <span class="flex-1 text-left">
           {{ item.name }}
         </span>
         <span class="category-count">{{ loading ? "…" : item.count }}</span>

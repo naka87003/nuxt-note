@@ -203,7 +203,7 @@ describe("WorkspaceList", () => {
 
       const links = wrapper.findAll("a");
       expect(links.map((link) => link.attributes("href"))).toContain(
-        `/${mode}/item-1?category=${mode === "notes" ? "all" : "work"}`,
+        `/${mode}/item-1?category=all`,
       );
       expect(links.map((link) => link.attributes("href"))).toContain(
         `/${mode}/new?category=uncategorized`,

@@ -3,6 +3,7 @@ import { useResizeObserver } from "@vueuse/core";
 import type { Conversation } from "#shared/types/chat";
 import type { CategoriesResponse } from "#shared/types/workspace";
 import { sortCategoriesByCount } from "#shared/utils/categories";
+import { assertNavigationSucceeded } from "~/utils/navigation";
 
 const props = defineProps<{ chatId: string; initialDraft?: string }>();
 const emit = defineEmits<{ created: [id: string] }>();
@@ -11,7 +12,7 @@ const navigationFailure = ref("");
 
 const route = useRoute();
 
-const { state, location, categoryId, selectedCategoryName, resetListScroll } =
+const { filter, location, categoryId, selectedCategoryName, resetListScroll } =
   useWorkspace();
 
 const chat = ref<Conversation | null>(null);
@@ -208,10 +209,7 @@ const {
   (draft) =>
     noteHandoff.open({
       draft,
-      returnTo: location(
-        `/chats/${activeId.value}`,
-        chat.value?.categoryId ?? "uncategorized",
-      ),
+      returnTo: location(`/chats/${activeId.value}`),
     }),
 );
 
@@ -228,16 +226,23 @@ const canCreateNote = computed(
 
 watch(
   [() => chat.value?.id, () => chat.value?.categoryId],
-  async () => {
-    if (!chat.value || route.path !== `/chats/${chat.value.id}`) return;
-    const filter = chat.value.categoryId ?? "uncategorized";
-    state.value.filter = filter;
-
-    if (route.query.category !== filter) {
-      await navigateTo(location(route.path, filter), { replace: true });
+  async ([id, category], [previousId, previousCategory]) => {
+    // Explicit saves handle their own navigation.
+    if (
+      busy.value ||
+      !id ||
+      id !== previousId ||
+      route.path !== `/chats/${id}` ||
+      filter.value !== (previousCategory ?? "uncategorized")
+    ) {
+      return;
     }
+
+    const nextFilter = category ?? "uncategorized";
+    if (filter.value === nextFilter) return;
+
+    await navigateTo(location(route.path, nextFilter), { replace: true });
   },
-  { immediate: true },
 );
 
 watch(
@@ -270,24 +275,57 @@ function assign() {
 
 async function saveCategory() {
   if (busy.value || !chat.value) return;
+
+  const categoryId = target.value === "uncategorized" ? null : target.value;
+
+  if (categoryId === (chat.value.categoryId ?? null)) {
+    assignment.value = false;
+
+    return;
+  }
+
   busy.value = true;
   failure.value = "";
+  navigationFailure.value = "";
+  const id = chat.value.id;
+  let result;
 
   try {
-    const categoryId = target.value === "uncategorized" ? null : target.value;
-    await $fetch(`/api/chats/${chat.value.id}`, {
+    result = await $fetch<{ categoryId: string | null }>(`/api/chats/${id}`, {
       method: "PATCH",
       body: { categoryId },
     });
-    state.value.filter = categoryId ?? "uncategorized";
-    await navigateTo(location(route.path, state.value.filter), {
-      replace: true,
-    });
-    assignment.value = false;
-    await refreshNuxtData();
-    resetListScroll();
   } catch {
     failure.value = "Could not change the category. Please try again.";
+    busy.value = false;
+
+    return;
+  }
+
+  assignment.value = false;
+
+  if (chat.value?.id === id) chat.value.categoryId = result.categoryId;
+
+  try {
+    try {
+      if (route.path === `/chats/${id}`) {
+        assertNavigationSucceeded(
+          await navigateTo(
+            location(route.path, result.categoryId ?? "uncategorized"),
+            {
+              replace: true,
+            },
+          ),
+        );
+      }
+    } finally {
+      await refreshNuxtData(["workspace-list", "workspace-categories"]);
+    }
+
+    resetListScroll();
+  } catch {
+    navigationFailure.value =
+      "The category was saved, but the view could not be refreshed. Reload to see the latest category.";
   } finally {
     busy.value = false;
   }

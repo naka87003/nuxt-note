@@ -549,7 +549,7 @@ describe("ChatSession", () => {
   });
 });
 
-async function categorySession() {
+async function categorySession(filter = "work") {
   useUserSession().session.value = {
     id: "test-session",
     user: {
@@ -591,7 +591,7 @@ async function categorySession() {
       return snapshot;
     };
   });
-  const wrapper = await mountSession("/chats/chat?category=work");
+  const wrapper = await mountSession(`/chats/chat?category=${filter}`);
   await flushPromises();
 
   return { wrapper, categories, load, chat };
@@ -606,6 +606,145 @@ function withoutWorkCategory(categories: Ref<CategoriesResponse | undefined>) {
 }
 
 describe("Chat category synchronization", () => {
+  it("preserves All chats when opening a categorized chat", async () => {
+    const { wrapper } = await categorySession("all");
+
+    expect(wrapper.find('[aria-label="Category: Work"]').exists()).toBe(true);
+    expect(useRouter().currentRoute.value.query.category).toBe("all");
+  });
+
+  it("preserves All chats when the open chat changes category in the background", async () => {
+    const { wrapper, chat } = await categorySession("all");
+
+    chat.value!.categoryId = null;
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Uncategorized");
+    expect(useRouter().currentRoute.value.query.category).toBe("all");
+  });
+
+  it("preserves All chats when saving the chat's current category", async () => {
+    const { wrapper } = await categorySession("all");
+
+    await wrapper.get('[aria-label="Category: Work"]').trigger("click");
+    await wrapper
+      .get('[role="dialog"]')
+      .findAll("button")
+      .find((button) => button.text() === "Save")!
+      .trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+    expect(request).not.toHaveBeenCalled();
+    expect(useRouter().currentRoute.value.query.category).toBe("all");
+  });
+
+  it("switches from All chats to the category explicitly assigned to the chat", async () => {
+    const { wrapper, load } = await categorySession("all");
+    const refresh = vi.fn();
+    useNuxtApp().hooks.hookOnce("app:data:refresh", refresh);
+
+    await wrapper.get('[aria-label="Category: Work"]').trigger("click");
+    wrapper
+      .getComponent({ name: "USelect" })
+      .vm.$emit("update:modelValue", "uncategorized");
+    await nextTick();
+    await wrapper
+      .get('[role="dialog"]')
+      .findAll("button")
+      .find((button) => button.text() === "Save")!
+      .trigger("click");
+
+    expect(request).toHaveBeenCalledExactlyOnceWith("/api/chats/chat", {
+      method: "PATCH",
+      body: { categoryId: null },
+    });
+    await vi.waitFor(() =>
+      expect(useRouter().currentRoute.value.query.category).toBe(
+        "uncategorized",
+      ),
+    );
+    expect(
+      wrapper.find('[aria-label="Category: Uncategorized"]').exists(),
+    ).toBe(true);
+    expect(refresh).toHaveBeenCalledExactlyOnceWith([
+      "workspace-list",
+      "workspace-categories",
+    ]);
+    expect(load).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the category dialog open when saving fails", async () => {
+    const { wrapper } = await categorySession("all");
+    request.mockRejectedValueOnce(new Error("Save failed"));
+
+    await wrapper.get('[aria-label="Category: Work"]').trigger("click");
+    wrapper
+      .getComponent({ name: "USelect" })
+      .vm.$emit("update:modelValue", "uncategorized");
+    await nextTick();
+    const dialog = wrapper.get('[role="dialog"]');
+    await dialog
+      .findAll("button")
+      .find((button) => button.text() === "Save")!
+      .trigger("click");
+    await flushPromises();
+
+    expect(dialog.text()).toContain("Could not change the category.");
+    expect(dialog.find("button[disabled]").exists()).toBe(false);
+    expect(wrapper.find('[aria-label="Category: Work"]').exists()).toBe(true);
+    expect(useRouter().currentRoute.value.query.category).toBe("all");
+  });
+
+  it.each(["navigation is cancelled", "refresh rejects"])(
+    "keeps the saved category when %s",
+    async (failure) => {
+      const { wrapper } = await categorySession();
+      const router = useRouter();
+      const guard = vi.fn(() => false);
+
+      const unregister =
+        failure === "navigation is cancelled"
+          ? router.beforeEach(guard)
+          : undefined;
+
+      const refresh = vi.fn(async () => {
+        if (failure === "refresh rejects") throw new Error("Refresh failed");
+      });
+
+      useNuxtApp().hooks.hookOnce("app:data:refresh", refresh);
+
+      try {
+        await wrapper.get('[aria-label="Category: Work"]').trigger("click");
+        wrapper
+          .getComponent({ name: "USelect" })
+          .vm.$emit("update:modelValue", "uncategorized");
+        await nextTick();
+        await wrapper
+          .get('[role="dialog"]')
+          .findAll("button")
+          .find((button) => button.text() === "Save")!
+          .trigger("click");
+        await flushPromises();
+
+        expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+        expect(
+          wrapper.find('[aria-label="Category: Uncategorized"]').exists(),
+        ).toBe(true);
+        await vi.waitFor(() =>
+          expect(wrapper.text()).toContain(
+            "The category was saved, but the view could not be refreshed.",
+          ),
+        );
+        expect(request).toHaveBeenCalledOnce();
+        expect(refresh).toHaveBeenCalledOnce();
+        if (unregister) expect(guard).toHaveBeenCalledOnce();
+      } finally {
+        unregister?.();
+      }
+    },
+  );
+
   it.each([null, "target"])(
     "reflects a streamed Category change in the label and URL without reloading messages: %s",
     async (categoryId) => {
