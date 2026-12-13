@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { useNuxtApp, useUserSession } from "#imports";
 import type { ChatMessage, Conversation } from "#shared/types/chat";
 import { useChatGeneration } from "~/composables/useChatGeneration";
+import { useWorkspace } from "~/composables/useWorkspace";
 
 const refreshNuxtData = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 mockNuxtImport("refreshNuxtData", () => refreshNuxtData);
@@ -40,11 +41,12 @@ async function setup(messages: ChatMessage[] = [], id = "chat") {
 
   const refresh = vi.fn().mockResolvedValue(undefined);
 
-  const { result: generation, unmount } = await mountComposable(() =>
-    useChatGeneration(chat, refresh),
-  );
+  const { result, unmount } = await mountComposable(() => ({
+    generation: useChatGeneration(chat, refresh),
+    workspace: useWorkspace().state,
+  }));
 
-  return { chat, refresh, generation, unmount };
+  return { chat, refresh, ...result, unmount };
 }
 
 it.each(["completed", "failed"])(
@@ -207,6 +209,43 @@ it("makes the next send available after completion while sidebar updates are pen
   expect(chat.value.messages.at(-1)?.status).toBe("completed");
   expect(generation.showProgressLabel.value).toBe(false);
   expect(generation.busy.value).toBe(false);
+});
+
+it("resets the list once after the saved question appears while the reply is pending", async () => {
+  save.mockResolvedValue(undefined);
+
+  const {
+    promise: listRefresh,
+    resolve: refreshed,
+  }: PromiseWithResolvers<void> = Promise.withResolvers();
+
+  refreshNuxtData.mockReturnValueOnce(listRefresh);
+
+  const { promise: response, resolve: respond } =
+    Promise.withResolvers<Response>();
+
+  generate.mockReturnValueOnce(response);
+
+  const { generation, workspace, unmount } = await setup();
+  const initialReset = workspace.value.listScrollReset;
+  generation.draft.value = "Question";
+  const sending = generation.send();
+  await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
+  expect(refreshNuxtData).toHaveBeenCalledWith("workspace-list");
+  expect(workspace.value.listScrollReset).toBe(initialReset);
+
+  refreshed();
+  await listRefresh;
+  expect(workspace.value.listScrollReset).toBe(initialReset + 1);
+
+  respond(new Response('data: {"type":"done","status":"completed"}\n\n'));
+  await sending;
+  expect(refreshNuxtData).toHaveBeenCalledWith([
+    "workspace-list",
+    "workspace-categories",
+  ]);
+  expect(workspace.value.listScrollReset).toBe(initialReset + 1);
+  unmount();
 });
 
 it("keeps sending disabled while reloading after generation has failed", async () => {
@@ -565,8 +604,6 @@ it("preserves an oversized draft without saving or starting AI", async () => {
 });
 
 it("starts an unanswered saved question when mounted", async () => {
-  save.mockResolvedValue({ title: "Summary" });
-
   const { chat, generation } = await setup([
     {
       id: "question",
@@ -581,7 +618,9 @@ it("starts an unanswered saved question when mounted", async () => {
   await vi.waitFor(() => {
     expect(generation.sending.value).toBe(false);
     expect(chat.value.messages.at(-1)?.content).toBe("Answer");
-    expect(chat.value.title).toBe("Summary");
+    expect(save).toHaveBeenCalledWith("/api/chats/chat/title", {
+      method: "POST",
+    });
   });
   expect(generate).toHaveBeenCalledTimes(1);
 });

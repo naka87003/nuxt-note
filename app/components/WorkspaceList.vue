@@ -23,6 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{ retry: []; loadMore: [] }>();
 
 const { mode, state, location, filter, createLocation } = useWorkspace();
+const { $displayChatTitle: displayChatTitle } = useNuxtApp();
 
 const { data: categories } = useNuxtData<CategoriesResponse>(
   "workspace-categories",
@@ -56,10 +57,6 @@ const listDescription = computed(() =>
 
 const emptyMessage = computed(() =>
   state.value.search ? "No results found." : `No ${mode.value} here yet.`,
-);
-
-const untitledLabel = computed(() =>
-  mode.value === "notes" ? "Untitled note" : "Untitled chat",
 );
 
 const newItemLabel = computed(() =>
@@ -109,10 +106,6 @@ useIntersectionObserver(
 
 function itemLocation(item: WorkspaceItem) {
   return location(`/${mode.value}/${item.id}`);
-}
-
-function itemTitle(item: WorkspaceItem) {
-  return item.title || untitledLabel.value;
 }
 
 function itemCategory(item: WorkspaceItem) {
@@ -225,9 +218,11 @@ function date(value: string) {
                 <h3 class="line-clamp-2 text-sm font-medium">
                   <TypewriterText
                     v-if="mode === 'chats'"
-                    :text="itemTitle(item)"
+                    :text="displayChatTitle(item)"
                   />
-                  <template v-else>{{ itemTitle(item) }}</template>
+                  <template v-else>
+                    {{ item.title || "Untitled note" }}
+                  </template>
                 </h3>
                 <p
                   v-if="item.preview"

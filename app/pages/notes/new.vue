@@ -7,7 +7,7 @@ definePageMeta({
   // A new creation destination needs a fresh editor snapshot after route guards.
   key: (route) => route.fullPath,
 });
-const { categoryId, filter, location } = useWorkspace();
+const { categoryId, filter, location, resetListScroll } = useWorkspace();
 const toast = useToast();
 const { consume } = useNoteDraftHandoff();
 // Consume once. Reloading or opening another new-note screen starts a blank note.
@@ -27,6 +27,7 @@ async function saved(note: SavedNote) {
       refreshNuxtData("workspace-list"),
       refreshNuxtData("workspace-categories"),
     ]);
+    resetListScroll();
   } catch {
     toast.add({
       title: "Note saved",

@@ -12,7 +12,13 @@ export function useChatGeneration(
   },
   activeId?: Ref<string>,
 ) {
-  const { $activeChatGenerations: activeGenerations } = useNuxtApp();
+  const {
+    $activeChatGenerations: activeGenerations,
+    $generatedChatTitles: generatedChatTitles,
+  } = useNuxtApp();
+
+  const { user } = useUserSession();
+  const { resetListScroll } = useWorkspace();
 
   const persisted = ref(!creation || !!chat.value);
   const savingMessage = ref(false);
@@ -90,16 +96,15 @@ export function useChatGeneration(
   let disposed = false;
 
   async function summarizeTitle(chatId: string) {
+    const userId = user.value?.id;
+
     try {
       const result = await $fetch(`/api/chats/${chatId}/title`, {
         method: "POST",
       });
 
-      if (chat.value?.id === chatId && result.title) {
-        chat.value.title = result.title;
-      }
-
-      await refreshNuxtData("workspace-list");
+      if (!result?.title || user.value?.id !== userId) return;
+      generatedChatTitles.set(chatId, result.title);
     } catch {
       // Keep the existing title; this must not interrupt the conversation.
     }
@@ -350,12 +355,15 @@ export function useChatGeneration(
     }
 
     if (!disposed && chat.value?.id === target.id) {
-      if (isNew) {
-        creation?.onCreated(target);
-        void refreshNuxtData(["workspace-list", "workspace-categories"]).catch(
-          () => {},
-        );
-      }
+      if (isNew) creation?.onCreated(target);
+
+      void refreshNuxtData(
+        isNew ? ["workspace-list", "workspace-categories"] : "workspace-list",
+      )
+        .then(() => {
+          if (!disposed) resetListScroll();
+        })
+        .catch(() => {});
 
       await generate();
     }

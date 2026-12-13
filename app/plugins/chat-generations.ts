@@ -13,6 +13,7 @@ export interface ActiveChatGeneration {
 
 export default defineNuxtPlugin(() => {
   const activeChatGenerations = ref(new Map<string, ActiveChatGeneration>());
+  const generatedChatTitles = reactive(new Map<string, string>());
 
   if (import.meta.client) {
     const { user } = useUserSession();
@@ -24,10 +25,17 @@ export default defineNuxtPlugin(() => {
         }
 
         activeChatGenerations.value.clear();
+        generatedChatTitles.clear();
       },
       { flush: "sync" },
     );
   }
 
-  return { provide: { activeChatGenerations } };
+  function displayChatTitle({ id, title }: Pick<Conversation, "id" | "title">) {
+    return title || generatedChatTitles.get(id) || "Untitled chat";
+  }
+
+  return {
+    provide: { activeChatGenerations, generatedChatTitles, displayChatTitle },
+  };
 });

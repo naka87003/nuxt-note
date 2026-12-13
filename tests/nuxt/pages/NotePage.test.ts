@@ -436,7 +436,7 @@ it("refreshes a saved Note without warning when its category URL is already curr
   expect(request).not.toHaveBeenCalled();
 });
 
-it("refreshes lists after a duplicate navigation when opening a newly saved Note", async () => {
+it("resets list scroll after refreshing a newly saved Note, even after duplicate navigation", async () => {
   const wrapper = await mountSuspended(NewNotePage, {
     route: "/notes/new?category=work",
     global: {
@@ -451,12 +451,24 @@ it("refreshes lists after a duplicate navigation when opening a newly saved Note
   });
 
   navigate.mockResolvedValueOnce(await duplicatedNavigation());
+
+  const workspace =
+    useState<ReturnType<typeof useWorkspace>["state"]["value"]>("workspace");
+
+  const listRefresh = Promise.withResolvers<undefined>();
+  refreshWorkspace.mockReturnValueOnce(listRefresh.promise);
+
   wrapper
     .getComponent({ name: "NoteEditor" })
     .vm.$emit("saved", { ...original, categoryId: "work" });
   await flushPromises();
   expect(refreshWorkspace).toHaveBeenCalledWith("workspace-list");
   expect(refreshWorkspace).toHaveBeenCalledWith("workspace-categories");
+  expect(workspace.value.listScrollReset).toBe(0);
+
+  listRefresh.resolve(undefined);
+  await flushPromises();
+  expect(workspace.value.listScrollReset).toBe(1);
   expect(addToast).not.toHaveBeenCalled();
   expect(request).not.toHaveBeenCalled();
 });

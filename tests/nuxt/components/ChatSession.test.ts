@@ -125,6 +125,24 @@ async function mountSession(route?: string) {
 }
 
 describe("ChatSession", () => {
+  it("shows the generated title when the reopened chat still has no title", async () => {
+    conversation.title = null;
+
+    const wrapper = await mountSession();
+    expect(wrapper.get("h1").text()).toBe("Untitled chat");
+
+    const { $generatedChatTitles } = useNuxtApp();
+    $generatedChatTitles.set(conversation.id, "Generated title");
+    await nextTick();
+    expect(wrapper.get("h1").text()).toBe("Generated title");
+
+    const chat: Ref<Conversation> = mocks.refresh.mock.calls[0]![0];
+    chat.value.title = "Title from the server";
+    await nextTick();
+    expect(wrapper.get("h1").text()).toBe("Title from the server");
+    $generatedChatTitles.delete(conversation.id);
+  });
+
   it("bounds stop confirmation requests to ten seconds without automatic retries", async () => {
     await mountSession();
     flow.stopping.value = true;

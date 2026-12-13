@@ -11,6 +11,7 @@ const activeId = ref(props.chatId);
 const navigationFailure = ref("");
 
 const route = useRoute();
+const { $displayChatTitle: displayChatTitle } = useNuxtApp();
 
 const { filter, location, categoryId, selectedCategoryName, resetListScroll } =
   useWorkspace();
@@ -424,7 +425,7 @@ async function remove() {
       <div ref="messagePane" class="chat-messages" @scroll="onScroll">
         <div ref="messageContent" class="chat-inner space-y-6">
           <h1 class="text-2xl font-semibold wrap-break-word">
-            <TypewriterText :text="chat.title || 'Untitled chat'" />
+            <TypewriterText :text="displayChatTitle(chat)" />
           </h1>
           <div
             v-for="message in visibleMessages"

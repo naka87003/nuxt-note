@@ -2,7 +2,13 @@ import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { h, ref } from "vue";
-import { clearNuxtState, useRouter, useState, useUserSession } from "#imports";
+import {
+  clearNuxtState,
+  useNuxtApp,
+  useRouter,
+  useState,
+  useUserSession,
+} from "#imports";
 import Workspace from "~/layouts/workspace.vue";
 import CategoryNavigation from "~/components/CategoryNavigation.vue";
 import WorkspaceCategoryDialog from "~/components/WorkspaceCategoryDialog.vue";
@@ -196,6 +202,39 @@ it("keeps list nodes and scroll position during refreshes of the same query", as
   expect(wrapper.get(".content-list-item").element).toBe(link);
   expect(wrapper.text()).toContain("Updated title");
   expect(list.scrollTop).toBe(180);
+});
+
+it("keeps a generated title when a list response arrives without a title", async () => {
+  const { wrapper, firstPage, listStatus } = await mountWorkspace("/chats");
+
+  const item = {
+    ...firstPage.value.items[0]!,
+    id: "generated-title-chat",
+    title: null,
+  };
+
+  firstPage.value = { items: [item], nextOffset: null };
+  await flushPromises();
+  expect(wrapper.get(".content-list-item h3").text()).toBe("Untitled chat");
+
+  listStatus.value = "pending";
+  useNuxtApp().$generatedChatTitles.set(item.id, "Generated title");
+  await flushPromises();
+  expect(wrapper.get(".content-list-item h3").text()).toBe("Generated title");
+
+  firstPage.value = { items: [{ ...item }], nextOffset: null };
+  listStatus.value = "success";
+  await flushPromises();
+  expect(wrapper.get(".content-list-item h3").text()).toBe("Generated title");
+
+  firstPage.value = {
+    items: [{ ...item, title: "Title from the server" }],
+    nextOffset: null,
+  };
+  await flushPromises();
+  expect(wrapper.get(".content-list-item h3").text()).toBe(
+    "Title from the server",
+  );
 });
 
 it("resets appended items, pagination, and scroll after a mutation refresh", async () => {

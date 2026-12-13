@@ -2,6 +2,7 @@ import { mockNuxtImport } from "@nuxt/test-utils/runtime";
 import { mountComposable } from "../helpers/mount-composable";
 import { ref } from "vue";
 import { beforeEach, expect, it, vi } from "vitest";
+import { useNuxtApp } from "#imports";
 import { useChatGeneration } from "~/composables/useChatGeneration";
 import type { Conversation } from "#shared/types/chat";
 
@@ -144,7 +145,7 @@ it.each([undefined, null, "target"])(
   },
 );
 
-it("allows the next message while a title is pending and updates the refreshed chat", async () => {
+it("allows the next message while a title is pending and displays it on the refreshed chat", async () => {
   const chat = conversation();
 
   const { promise: pendingTitle, resolve: resolveTitle } =
@@ -179,7 +180,10 @@ it("allows the next message while a title is pending and updates the refreshed c
     messages: chat.value.messages.map((message) => ({ ...message })),
   };
   resolveTitle({ title: "Summary" });
-  await vi.waitFor(() => expect(chat.value.title).toBe("Summary"));
+
+  const { $displayChatTitle } = useNuxtApp();
+  await vi.waitFor(() => expect($displayChatTitle(chat.value)).toBe("Summary"));
+  expect(chat.value.title).toBeNull();
 });
 
 it("keeps title failures separate from answer failures", async () => {
@@ -194,6 +198,36 @@ it("keeps title failures separate from answer failures", async () => {
   expect(chat.value.title).toBeNull();
   expect(generation.failure.value).toBe("");
   expect(generation.busy.value).toBe(false);
+});
+
+it("stores the generated title after leaving the chat without refreshing the list again", async () => {
+  const chat = conversation();
+  chat.value.id = "background-chat";
+
+  const { promise: pendingTitle, resolve: resolveTitle } =
+    Promise.withResolvers<{ title: string }>();
+
+  titleRequest.mockReturnValueOnce(pendingTitle);
+  refreshNuxtData.mockReturnValueOnce(new Promise(() => {}));
+
+  const { result: generation, unmount } = await mountComposable(() =>
+    useChatGeneration(chat, vi.fn()),
+  );
+
+  await generation.generate();
+  expect(titleRequest).toHaveBeenCalledOnce();
+  unmount();
+  resolveTitle({ title: "Background summary" });
+
+  const { $generatedChatTitles } = useNuxtApp();
+  await vi.waitFor(() =>
+    expect($generatedChatTitles.get("background-chat")).toBe(
+      "Background summary",
+    ),
+  );
+  expect(refreshNuxtData.mock.calls).toEqual([
+    [["workspace-list", "workspace-categories"]],
+  ]);
 });
 
 it("does not regenerate the title after subsequent questions", async () => {
