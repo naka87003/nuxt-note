@@ -210,8 +210,10 @@ changes prevent the write; a deletion conflict requires a new user confirmation
 message. Successful creates and updates return a clickable Note link.
 
 Tool execution is bounded to eight model steps, with the final step reserved for
-an answer, and shares Chat's existing 120-second timeout. Leaving the Chat stops
-new tool executions; a database operation already in flight may still finish.
+an answer, and shares Chat's existing 120-second timeout. Tool execution can
+continue during navigation within the same tab. Pressing **Stop** or disconnecting
+the stream prevents new tool executions. A database operation already in flight
+may still finish.
 After an interrupted response, **Try again** provides only search/read tools so
 that it cannot repeat a write whose acknowledgement was lost. It checks current
 Notes or Chats as relevant and asks for a new message if further changes are needed. Tool call history

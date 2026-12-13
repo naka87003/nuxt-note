@@ -2,6 +2,7 @@ import { mockNuxtImport } from "@nuxt/test-utils/runtime";
 import { mountComposable } from "../helpers/mount-composable";
 import { ref } from "vue";
 import { beforeEach, expect, it, vi } from "vitest";
+import { useNuxtApp, useUserSession } from "#imports";
 import type { ChatMessage, Conversation } from "#shared/types/chat";
 import { useChatGeneration } from "~/composables/useChatGeneration";
 
@@ -29,9 +30,9 @@ beforeEach(() => {
   );
 });
 
-async function setup(messages: ChatMessage[] = []) {
+async function setup(messages: ChatMessage[] = [], id = "chat") {
   const chat = ref<Conversation>({
-    id: "chat",
+    id,
     title: "Title",
     generationId: null,
     messages,
@@ -269,19 +270,25 @@ it("permits retry after an interrupted partial response", async () => {
 });
 
 function mockActiveStream(content: string) {
-  generate.mockImplementationOnce(async (_url, options) => {
-    const encoder = new TextEncoder();
+  const { promise: events, resolve: connect } =
+    Promise.withResolvers<ReadableStreamDefaultController<Uint8Array>>();
 
+  const encoder = new TextEncoder();
+
+  const encode = (event: object) =>
+    encoder.encode(`data: ${JSON.stringify(event)}\n\n`);
+
+  generate.mockImplementationOnce(async (_url, options) => {
     return new Response(
       new ReadableStream({
         start(controller) {
+          connect(controller);
+
           for (const event of [
             { type: "start", messageId: "reply" },
             { type: "text", text: content },
           ]) {
-            controller.enqueue(
-              encoder.encode(`data: ${JSON.stringify(event)}\n\n`),
-            );
+            controller.enqueue(encode(event));
           }
 
           options.signal.addEventListener(
@@ -293,25 +300,143 @@ function mockActiveStream(content: string) {
       }),
     );
   });
+
+  return async (content: string) => {
+    const controller = await events;
+    controller.enqueue(encode({ type: "text", text: content }));
+    controller.enqueue(encode({ type: "done", status: "completed" }));
+    controller.close();
+  };
 }
 
-it("aborts its own stream on navigation and preserves the displayed partial answer", async () => {
+it.each(["completed", "stopped"])(
+  "continues generation after leaving and handles a %s response after reopening",
+  async (status) => {
+    save.mockResolvedValue(undefined);
+    const complete = mockActiveStream("Partial answer");
+    const { chat, refresh, generation, unmount } = await setup();
+    generation.draft.value = "Question";
+    const sending = generation.send();
+    await vi.waitFor(() =>
+      expect(chat.value.messages.at(-1)?.content).toBe("Partial answer"),
+    );
+    unmount();
+
+    const signal = generate.mock.calls[0]![1].signal;
+    expect(signal.aborted).toBe(false);
+
+    const reopened = ref<Conversation | null>(null);
+
+    const { result: reopenedGeneration, unmount: unmountReopened } =
+      await mountComposable(() =>
+        useChatGeneration(reopened, vi.fn(), undefined, ref("chat")),
+      );
+
+    expect(reopened.value?.messages.at(-1)?.content).toBe("Partial answer");
+    expect(reopenedGeneration.canStop.value).toBe(true);
+    expect(reopenedGeneration.stopping.value).toBe(false);
+    await reopenedGeneration.generate();
+    expect(generate).toHaveBeenCalledOnce();
+
+    if (status === "stopped") {
+      refresh.mockImplementationOnce(async () => {
+        chat.value = {
+          ...chat.value,
+          generationId: null,
+          messages: chat.value.messages.map((message) =>
+            message.id === "reply"
+              ? { ...message, status: "stopped" }
+              : message,
+          ),
+        };
+      });
+      reopenedGeneration.stop();
+      expect(reopenedGeneration.canStop.value).toBe(false);
+      expect(reopenedGeneration.stopping.value).toBe(true);
+    } else {
+      await complete(" continued");
+    }
+
+    await sending;
+    expect(signal.aborted).toBe(status === "stopped");
+    expect(reopened.value?.messages.at(-1)).toMatchObject({
+      content:
+        status === "stopped" ? "Partial answer" : "Partial answer continued",
+      status,
+    });
+    expect(reopenedGeneration.busy.value).toBe(false);
+    expect(reopenedGeneration.canStop.value).toBe(false);
+    expect(reopenedGeneration.stopping.value).toBe(false);
+    unmountReopened();
+  },
+);
+
+it("stops one chat while another chat continues generating", async () => {
   save.mockResolvedValue(undefined);
+  const completeFirst = mockActiveStream("First answer");
+  mockActiveStream("Second answer");
+
+  const first = await setup([], "first");
+  first.generation.draft.value = "First question";
+  const firstSending = first.generation.send();
+  await vi.waitFor(() => expect(first.generation.canStop.value).toBe(true));
+  first.unmount();
+
+  const second = await setup([], "second");
+  second.refresh.mockImplementationOnce(async () => {
+    second.chat.value.messages.at(-1)!.status = "stopped";
+    second.chat.value.generationId = null;
+  });
+  second.generation.draft.value = "Second question";
+  const secondSending = second.generation.send();
+  await vi.waitFor(() => expect(second.generation.canStop.value).toBe(true));
+
+  second.generation.stop();
+  await secondSending;
+
+  expect(generate.mock.calls[0]![1].signal.aborted).toBe(false);
+  expect(generate.mock.calls[1]![1].signal.aborted).toBe(true);
+  expect(second.chat.value.messages.at(-1)).toMatchObject({
+    content: "Second answer",
+    status: "stopped",
+  });
+
+  await completeFirst(" continued");
+  await firstSending;
+  expect(first.chat.value.messages.at(-1)).toMatchObject({
+    content: "First answer continued",
+    status: "completed",
+  });
+  second.unmount();
+});
+
+it("clears and aborts the active stream on sign-out after leaving the chat", async () => {
+  const { session } = useUserSession();
+  session.value = {
+    id: "test-session",
+    user: {
+      id: "owner",
+      githubLogin: "fixture",
+      name: "Fixture",
+      avatarUrl: "",
+    },
+  };
   mockActiveStream("Partial answer");
-  const { chat, refresh, generation, unmount } = await setup();
+  const { generation, refresh, unmount } = await setup();
   generation.draft.value = "Question";
   const sending = generation.send();
-  await vi.waitFor(() =>
-    expect(chat.value.messages.at(-1)?.content).toBe("Partial answer"),
-  );
-  expect(generation.showProgressLabel.value).toBe(false);
+  await vi.waitFor(() => expect(generation.canStop.value).toBe(true));
   unmount();
+
+  const { $activeChatGenerations } = useNuxtApp();
+  expect($activeChatGenerations.value.has("chat")).toBe(true);
+
+  session.value = {};
   await sending;
+
   expect(generate.mock.calls[0]![1].signal.aborted).toBe(true);
-  expect(chat.value.messages.at(-1)?.content).toBe("Partial answer");
+  expect($activeChatGenerations.value.size).toBe(0);
   expect(refresh).not.toHaveBeenCalled();
-  expect(generation.failure.value).toBe("");
-  expect(generation.showProgressLabel.value).toBe(false);
 });
 
 it.each(["", "Partial answer"])(
@@ -415,13 +540,10 @@ it.each(["offline", "timeout", "navigation"])(
         expect(generation.failure.value).toContain(
           "Could not reload this chat",
         );
-      } else if (scenario === "timeout") {
+      } else {
         expect(generation.failure.value).toContain(
           "response is still stopping",
         );
-      } else {
-        expect(refresh).toHaveBeenCalledTimes(1);
-        expect(generation.failure.value).toBe("");
       }
     } finally {
       unmount();

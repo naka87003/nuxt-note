@@ -64,6 +64,7 @@ const {
             });
         },
       },
+  activeId,
 );
 
 if (!props.chatId && props.initialDraft) draft.value = props.initialDraft;
@@ -87,8 +88,8 @@ const {
   lazy: true,
 });
 
-// Hydration can use the server snapshot without executing the loader again.
-chat.value = initialChat.value ?? null;
+// Use the hydrated snapshot if the session did not attach to an active stream.
+chat.value ??= initialChat.value ?? null;
 
 const visibleMessages = computed(() =>
   chat.value?.messages.filter(

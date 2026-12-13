@@ -1,5 +1,6 @@
 import { INPUT_LIMITS } from "#shared/utils/input-limits";
 import type { ChatMessage, ChatStatus, Conversation } from "#shared/types/chat";
+import type { ActiveChatGeneration } from "~/plugins/chat-generations";
 import { readChatStream } from "~/utils/chat-stream";
 
 export function useChatGeneration(
@@ -9,15 +10,50 @@ export function useChatGeneration(
     categoryId: () => string | null;
     onCreated: (chat: Conversation) => void;
   },
+  activeId?: Ref<string>,
 ) {
+  const { $activeChatGenerations: activeGenerations } = useNuxtApp();
+
   const persisted = ref(!creation || !!chat.value);
-  const sending = ref(false);
-  const canStop = ref(false);
-  const stopping = ref(false);
-  let activeController: AbortController | undefined;
+  const savingMessage = ref(false);
   const failure = ref("");
-  const progressLabel = ref("");
   const draft = ref("");
+
+  const activeGeneration = computed(() => {
+    const id = activeId?.value || chat.value?.id;
+
+    return id ? activeGenerations.value.get(id) : undefined;
+  });
+
+  const sending = computed(
+    () => savingMessage.value || !!activeGeneration.value,
+  );
+
+  const canStop = computed(() => activeGeneration.value?.canStop ?? false);
+
+  const stopping = computed(() => activeGeneration.value?.stopping ?? false);
+
+  const progressLabel = computed(
+    () =>
+      activeGeneration.value?.progressLabel ??
+      (savingMessage.value ? "Saving message…" : ""),
+  );
+
+  watch(
+    () => activeGeneration.value?.chat,
+    (snapshot) => {
+      if (snapshot) chat.value = snapshot;
+    },
+    { immediate: true, flush: "sync" },
+  );
+
+  watch(
+    () => activeGeneration.value?.failure,
+    (message) => {
+      if (message !== undefined) failure.value = message;
+    },
+    { immediate: true, flush: "sync" },
+  );
 
   const busy = computed(() => sending.value || !!chat.value?.generationId);
 
@@ -59,7 +95,7 @@ export function useChatGeneration(
         method: "POST",
       });
 
-      if (!disposed && chat.value?.id === chatId && result.title) {
+      if (chat.value?.id === chatId && result.title) {
         chat.value.title = result.title;
       }
 
@@ -69,24 +105,24 @@ export function useChatGeneration(
     }
   }
 
-  async function reloadAfterInterruption(attemptId: string) {
+  async function reloadAfterInterruption(
+    chatId: string,
+    attempt: ActiveChatGeneration,
+  ) {
     await refresh();
-    if (!stopping.value) return;
+    if (!attempt.stopping) return;
 
     // Disconnecting cancels the provider, but the server still needs to drain
     // its checkpoint and commit the partial answer before another send.
     const deadline = Date.now() + 10_000;
 
-    while (
-      !disposed &&
-      chat.value?.generationId === attemptId &&
-      Date.now() < deadline
-    ) {
+    while (chat.value?.generationId === attempt.id && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 250));
-      if (!disposed) await refresh();
+      if (activeGenerations.value.get(chatId) !== attempt) return;
+      await refresh();
     }
 
-    if (!disposed && chat.value?.generationId === attemptId) {
+    if (chat.value?.generationId === attempt.id) {
       failure.value =
         "The response is still stopping. Please reload this chat to check its status.";
     }
@@ -99,16 +135,35 @@ export function useChatGeneration(
 
     const target = chat.value;
     const questionId = lastQuestion.value.id;
-    sending.value = true;
     failure.value = "";
-    progressLabel.value = "Processing request…";
 
-    const attempt = {
+    const controller = new AbortController();
+    activeGenerations.value.set(target.id, {
       id: crypto.randomUUID(),
-      controller: new AbortController(),
-    };
+      get chat() {
+        return chat.value;
+      },
+      get failure() {
+        return failure.value;
+      },
+      canStop: false,
+      stopping: false,
+      progressLabel: "Processing request…",
+      stop: stopAttempt,
+      abort: () => controller.abort(),
+    });
 
-    activeController = attempt.controller;
+    const attempt = activeGenerations.value.get(target.id);
+    if (!attempt) return;
+
+    function stopAttempt() {
+      if (!attempt?.canStop || attempt.stopping) return;
+      attempt.canStop = false;
+      attempt.stopping = true;
+      attempt.progressLabel = "Stopping response…";
+      controller.abort();
+    }
+
     let terminalStatus: ChatStatus | undefined;
 
     try {
@@ -116,7 +171,7 @@ export function useChatGeneration(
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messageId: questionId, attemptId: attempt.id }),
-        signal: attempt.controller.signal,
+        signal: controller.signal,
       });
 
       if (!response.ok || !response.body) {
@@ -136,11 +191,11 @@ export function useChatGeneration(
       let reply: ChatMessage | undefined;
 
       for await (const data of readChatStream(response.body)) {
-        if (disposed || attempt.controller.signal.aborted) continue;
+        if (controller.signal.aborted) continue;
 
         if (data.type === "start") {
           target.generationId = attempt.id;
-          canStop.value = true;
+          attempt.canStop = true;
           reply = target.messages.find((m) => m.id === data.messageId);
 
           if (reply) {
@@ -158,13 +213,13 @@ export function useChatGeneration(
             reply = target.messages.at(-1);
           }
         } else if (data.type === "progress") {
-          progressLabel.value = data.label;
+          attempt.progressLabel = data.label;
         } else if (data.type === "text" && reply) {
-          if (data.text) progressLabel.value = "";
+          if (data.text) attempt.progressLabel = "";
           reply.content += data.text;
         } else if (data.type === "done") {
-          canStop.value = false;
-          progressLabel.value = "";
+          attempt.canStop = false;
+          attempt.progressLabel = "";
           terminalStatus = data.status;
           if (reply) reply.status = data.status;
           if (data.title !== undefined) target.title = data.title;
@@ -179,53 +234,47 @@ export function useChatGeneration(
         throw new Error("The connection was interrupted. Please try again.");
       }
     } catch (error) {
-      if (!attempt.controller.signal.aborted && !disposed) {
+      if (!controller.signal.aborted) {
         failure.value =
           error instanceof Error
             ? error.message
             : "Could not generate a response. Please try again.";
       }
     } finally {
-      canStop.value = false;
-      activeController = undefined;
-      progressLabel.value = stopping.value ? "Stopping response…" : "";
+      attempt.canStop = false;
+      attempt.progressLabel = attempt.stopping ? "Stopping response…" : "";
 
-      if (!disposed) {
+      if (activeGenerations.value.get(target.id) === attempt) {
         // A completed stream already contains the saved answer. Only failures
         // and interruptions need to reload the server's partial state.
         if (terminalStatus === "completed") {
           target.generationId = null;
         } else {
-          await reloadAfterInterruption(attempt.id).catch(() => {
+          await reloadAfterInterruption(target.id, attempt).catch(() => {
             failure.value =
               "Could not reload this chat. Please reload the page.";
           });
         }
+      }
 
+      if (activeGenerations.value.get(target.id) === attempt) {
+        activeGenerations.value.delete(target.id);
         void refreshNuxtData(["workspace-list", "workspace-categories"]).catch(
           () => {},
         );
-      }
 
-      sending.value = false;
-      stopping.value = false;
-      progressLabel.value = "";
-
-      if (
-        terminalStatus === "completed" &&
-        questionId === target.messages.find((m) => m.role === "user")?.id
-      ) {
-        void summarizeTitle(target.id);
+        if (
+          terminalStatus === "completed" &&
+          questionId === target.messages.find((m) => m.role === "user")?.id
+        ) {
+          void summarizeTitle(target.id);
+        }
       }
     }
   }
 
   function stop() {
-    if (!canStop.value || stopping.value) return;
-    canStop.value = false;
-    stopping.value = true;
-    progressLabel.value = "Stopping response…";
-    activeController?.abort();
+    activeGeneration.value?.stop();
   }
 
   async function send() {
@@ -277,9 +326,8 @@ export function useChatGeneration(
 
     target.messages.push(message);
     draft.value = "";
-    sending.value = true;
+    savingMessage.value = true;
     failure.value = "";
-    progressLabel.value = "Saving message…";
 
     try {
       await $fetch(isNew ? "/api/chats" : `/api/chats/${target.id}/messages`, {
@@ -298,8 +346,7 @@ export function useChatGeneration(
 
       return;
     } finally {
-      sending.value = false;
-      progressLabel.value = "";
+      savingMessage.value = false;
     }
 
     if (!disposed && chat.value?.id === target.id) {
@@ -320,14 +367,24 @@ export function useChatGeneration(
     }
   }
 
+  const mounted = ref(false);
+
+  const stopWatchingInitialChat = watch(
+    () => mounted.value && chat.value,
+    (conversation) => {
+      if (!conversation) return;
+      stopWatchingInitialChat();
+      resumeUnansweredQuestion();
+    },
+    { flush: "sync" },
+  );
+
   onMounted(() => {
-    if (chat.value) resumeUnansweredQuestion();
-    else watch(chat, resumeUnansweredQuestion, { once: true });
+    mounted.value = true;
   });
 
   onBeforeUnmount(() => {
     disposed = true;
-    activeController?.abort();
   });
 
   return {
