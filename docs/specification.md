@@ -48,8 +48,8 @@ Notes remains the main workspace. One shared Category model organizes notes and 
 - A note or conversation belongs to zero or one category. The same category ID, name, and ordering are used in Notes and Chat, including categories with no items in the current workspace.
 - Creating or renaming a category affects both workspaces. Confirmation before category deletion must explain that both notes and conversations will become Uncategorized; neither content nor chat messages are deleted.
 - A note or conversation cannot be assigned to another user's category. APIs must validate both the content owner and category owner; renaming and deletion must also be owner-scoped.
-- Switching Notes / Chat preserves the selected category or the Uncategorized filter; the All view maps to All notes / All chats. Close the mobile drawer after a successful switch. Unsaved-note confirmation must succeed before changing routes or filters.
-- Show counts for the active workspace only (note counts in Notes, conversation counts in Chat). Sort the shared category list by nameKey ascending, breaking ties with id, so both workspaces use the same order.
+- Switching between the **Notes** and **Chats** tabs preserves the selected category or the Uncategorized filter. The All view maps to All notes or All chats. Close the mobile drawer after a successful switch. Unsaved-note confirmation must succeed before changing routes or filters.
+- Show counts for the active workspace. In both workspaces, sort categories by their combined note and chat count, highest first.
 - Header New note / New Chat starts in Uncategorized. Creation from a list or Notes empty state inherits its category; All and Uncategorized create uncategorized items. Opening an existing note or conversation preserves the current list filter. Reassignment updates categoryId only, preserves content, and switches the list to the destination category.
 
 ## Chat creation and AI generation
@@ -92,7 +92,7 @@ Notes remains the main workspace. One shared Category model organizes notes and 
 - Match substrings in note titles and raw Markdown bodies, or chat titles and message bodies, ignoring case.
 - Treat SQL pattern characters such as `%` and `_` as literal characters.
 - Notes and Chat always search within the selected category (including Uncategorized); selecting All notes / All chats in the sidebar searches across all categories. There are no separate search-scope buttons. Changing the category preserves the search text. The search placeholder identifies the selected category when searching within it.
-- Keep the same search text when switching between Notes and Chat. Re-run the search in the active list when switching workspaces or changing categories.
+- Keep the same search text when switching between the **Notes** and **Chats** tabs. Re-run the search in the active list when switching workspaces or changing categories.
 - Use `Search notes…` / `Search chats…` for All, `Search in Nuxt…` for a category named Nuxt, and `Search in Uncategorized…` for Uncategorized. Apply the same search-scope rules on desktop, medium and mobile layouts, including landing-page previews.
 - Clearly show whether the search covers all notes or the current category. Do not display date groups in search results.
 - Sort by updatedAt descending. Break timestamp ties by id to keep ordering deterministic.

@@ -225,7 +225,7 @@ const visibleGroups = computed(() =>
               </span>
               <span :class="{ current: isChat }">
                 <UIcon name="i-lucide-message-circle" />
-                Chat
+                Chats
               </span>
             </div>
           </div>

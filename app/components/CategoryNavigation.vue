@@ -21,13 +21,30 @@ const emit = defineEmits<{
 
 const { mode, filter } = useWorkspace();
 
+const initialLoading = computed(() => props.loading && !props.data);
+
 const sortedCategories = computed(() =>
   sortCategoriesByCount(props.data?.items ?? []),
 );
 
+const footerSummary = computed(() => {
+  const { data } = props;
+  if (!data) return;
+
+  const itemCount = data.totals[mode.value];
+  const categoryCount = data.items.length;
+
+  const itemLabel =
+    itemCount === 1 ? (mode.value === "notes" ? "note" : "chat") : mode.value;
+
+  const categoryLabel = categoryCount === 1 ? "category" : "categories";
+
+  return `${itemCount} ${itemLabel} · ${categoryCount} ${categoryLabel}`;
+});
+
 const tabs: TabsItem[] = [
   { label: "Notes", value: "notes", icon: "i-lucide-file-text" },
-  { label: "Chat", value: "chats", icon: "i-lucide-message-circle" },
+  { label: "Chats", value: "chats", icon: "i-lucide-message-circle" },
 ];
 
 const navigation = computed(() => [
@@ -90,9 +107,23 @@ function categoryMenuItems(
         <span class="flex-1 text-left">
           {{ item.name }}
         </span>
-        <span class="category-count">{{ loading ? "…" : item.count }}</span>
+        <span v-if="data || initialLoading" class="category-count">
+          {{ initialLoading ? "…" : item.count }}
+        </span>
       </button>
       <h2 class="mt-5 mb-2 text-sm font-semibold">Categories</h2>
+      <div v-if="initialLoading" role="status">
+        <span class="sr-only">Loading categories…</span>
+        <div
+          v-for="row in 2"
+          :key="row"
+          class="category-item"
+          aria-hidden="true"
+        >
+          <USkeleton class="size-5 shrink-0 motion-reduce:animate-none" />
+          <USkeleton class="h-3 w-1/2 motion-reduce:animate-none" />
+        </div>
+      </div>
       <div
         v-for="category in sortedCategories"
         :key="category.id"
@@ -132,11 +163,12 @@ function categoryMenuItems(
       </UButton>
     </nav>
     <footer class="category-footer">
-      <p class="mb-3 text-xs text-dimmed">
-        {{ data?.totals[mode] ?? 0 }}
-        {{ mode === "notes" ? "notes" : "chats" }} ·
-        {{ data?.items.length ?? 0 }} categories
+      <p v-if="footerSummary" class="mb-3 text-xs text-dimmed">
+        {{ footerSummary }}
       </p>
+      <div v-else-if="initialLoading" class="mb-3 py-0.5" aria-hidden="true">
+        <USkeleton class="h-3 w-28 motion-reduce:animate-none" />
+      </div>
       <UTabs
         :model-value="mode"
         :items="tabs"
@@ -180,9 +212,11 @@ function categoryMenuItems(
   line-height: 20px;
   font-weight: 500;
   color: var(--ui-text-muted);
+}
+button.category-item {
   cursor: pointer;
 }
-.category-item:hover,
+button.category-item:hover,
 .category-item.active {
   background: var(--ui-bg-elevated);
 }

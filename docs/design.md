@@ -44,9 +44,9 @@ and make no AI requests.
   Bottom-align the brand symbol and title, trimming lower text whitespace.
 - Navigation uses Inter 14px / Medium; active items use primary text and an
   elevated background. Use bold button labels and at least 44px mobile touch targets.
-- Pin Notes / Chat tabs to the navigation footer with bottom safe-area spacing;
-  only categories scroll above them. Use Nuxt UI `UTabs` with `variant="pill"`,
-  `color="primary"`, `size="sm"`, and `:content="false"`.
+- Pin the **Notes** and **Chats** tabs to the navigation footer with bottom
+  safe-area spacing. Only categories scroll above them. Use Nuxt UI `UTabs`
+  with `variant="pill"`, `color="primary"`, `size="sm"`, and `:content="false"`.
 - Tabs have a 36px visual track, 28px triggers, 16px icons, and 12px Medium labels.
   Preserve 44px mobile hit areas independently of the visual track. Derive the
   active tab from the route and respect unsaved-edit confirmation before navigation.
