@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useEventListener, useMediaQuery } from "@vueuse/core";
+import { useMediaQuery } from "@vueuse/core";
 import { assertNavigationSucceeded } from "~/utils/navigation";
 import { workspaceToolbarKey } from "~/utils/workspace-toolbar";
 
@@ -56,14 +56,6 @@ const {
   filter,
   computed(() => state.value.search),
 );
-
-onMounted(() => {
-  useEventListener(document, "visibilitychange", async () => {
-    if (document.visibilityState !== "visible") return;
-
-    await Promise.all([refreshList(), refreshCategories()]);
-  });
-});
 
 const heading = computed(() => {
   if (filter.value === "all") {

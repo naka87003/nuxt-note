@@ -81,7 +81,7 @@ describe("WorkspaceList", () => {
     expect(html).not.toContain("Example");
   });
 
-  it("updates calendar groups when returning after midnight without a reference date", async () => {
+  it("keeps the initial calendar groups when returning after midnight", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-16T23:59:00"));
     vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
@@ -106,15 +106,14 @@ describe("WorkspaceList", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     await nextTick();
     expect(wrapper.findAll("h2").map((heading) => heading.text())).toEqual([
-      "Last 7 Days",
+      "Today",
       "This Month",
     ]);
   });
 
-  it("keeps the supplied reference date across mounts and visibility changes and reacts to prop updates", async () => {
+  it("uses the supplied reference date and reacts to prop updates", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2040-01-01T12:00:00"));
-    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
 
     const wrapper = await mountList({
       props: {
@@ -127,11 +126,6 @@ describe("WorkspaceList", () => {
 
     expect(wrapper.get("h2").text()).toBe("Today");
     expect(wrapper.get(".content-list-item").text()).not.toContain("2026");
-
-    vi.setSystemTime(new Date("2041-01-01T12:00:00"));
-    document.dispatchEvent(new Event("visibilitychange"));
-    await nextTick();
-    expect(wrapper.get("h2").text()).toBe("Today");
 
     await wrapper.setProps({ referenceDate: "2026-11-17T12:00:00" });
     expect(wrapper.get("h2").text()).toBe("Last 7 Days");

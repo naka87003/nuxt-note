@@ -6,6 +6,7 @@ export function useWorkspace() {
   const state = useState("workspace", () => ({
     filter: "all",
     search: "",
+    listScrollReset: 0,
     editor: { active: false, dirty: false, busy: false },
   }));
 
@@ -44,6 +45,10 @@ export function useWorkspace() {
         ?.name,
   );
 
+  function resetListScroll() {
+    state.value.listScrollReset++;
+  }
+
   const { $unsavedChanges } = useNuxtApp();
 
   async function confirmEdits() {
@@ -60,6 +65,7 @@ export function useWorkspace() {
     selectedCategoryName,
     location,
     createLocation,
+    resetListScroll,
     confirmEdits,
   };
 }

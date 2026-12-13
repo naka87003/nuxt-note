@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useEventListener, useIntersectionObserver } from "@vueuse/core";
+import { useIntersectionObserver } from "@vueuse/core";
 import { INPUT_LIMITS } from "#shared/utils/input-limits";
 import { groupNotesByUpdatedAt } from "#shared/utils/note-date-groups";
 import type {
@@ -32,10 +32,10 @@ const route = useRoute();
 const searchInput = useTemplateRef("searchInput");
 const listScroll = useTemplateRef("listScroll");
 const paginationFooter = useTemplateRef("paginationFooter");
-const now = ref(new Date().toISOString());
+const initialDate = new Date().toISOString();
 
 const referenceDate = computed(
-  () => new Date(props.referenceDate ?? now.value),
+  () => new Date(props.referenceDate ?? initialDate),
 );
 
 const searchLabel = computed(() => `Search ${mode.value}`);
@@ -85,6 +85,14 @@ watch(
   },
 );
 
+watch(
+  () => state.value.listScrollReset,
+  () => {
+    if (!props.failed && listScroll.value) listScroll.value.scrollTop = 0;
+  },
+  { flush: "post" },
+);
+
 useIntersectionObserver(
   computed(() => {
     if (props.loadingMore || props.loadMoreFailed) return null;
@@ -98,16 +106,6 @@ useIntersectionObserver(
   },
   { root: listScroll, rootMargin: "0px 0px 240px 0px" },
 );
-
-onMounted(() => {
-  now.value = new Date().toISOString();
-
-  useEventListener(document, "visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-      now.value = new Date().toISOString();
-    }
-  });
-});
 
 function itemLocation(item: WorkspaceItem) {
   const category =

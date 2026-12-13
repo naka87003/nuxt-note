@@ -10,7 +10,9 @@ const activeId = ref(props.chatId);
 const navigationFailure = ref("");
 
 const route = useRoute();
-const { state, location, categoryId, selectedCategoryName } = useWorkspace();
+
+const { state, location, categoryId, selectedCategoryName, resetListScroll } =
+  useWorkspace();
 
 const chat = ref<Conversation | null>(null);
 
@@ -282,6 +284,7 @@ async function saveCategory() {
     });
     assignment.value = false;
     await refreshNuxtData();
+    resetListScroll();
   } catch {
     failure.value = "Could not change the category. Please try again.";
   } finally {
@@ -297,8 +300,9 @@ async function remove() {
   try {
     await $fetch(`/api/chats/${chat.value.id}`, { method: "DELETE" });
     deletion.value = false;
-    await refreshNuxtData();
+    await refreshNuxtData(["workspace-list", "workspace-categories"]);
     await navigateTo(location("/chats"));
+    resetListScroll();
   } catch {
     failure.value = "Could not delete the chat. Please try again.";
   } finally {

@@ -6,6 +6,7 @@ import {
   clearNuxtData,
   clearNuxtState,
   refreshNuxtData,
+  useNuxtApp,
   useNuxtData,
   useError,
   useRouter,
@@ -216,6 +217,35 @@ describe("ChatSession", () => {
     resolve(conversation);
     await refreshing;
     expect(wrapper.get("textarea").element.value).toBe("Unsent question");
+  });
+
+  it("refreshes the list and categories without reloading the deleted chat", async () => {
+    const { wrapper, load } = await categorySession();
+    const refresh = vi.fn();
+    useNuxtApp().hooks.hookOnce("app:data:refresh", refresh);
+
+    await wrapper
+      .findAll("button")
+      .find((button) => button.text() === "Delete")!
+      .trigger("click");
+    await wrapper
+      .get('[role="dialog"]')
+      .findAll("button")
+      .find((button) => button.text() === "Delete chat")!
+      .trigger("click");
+    await flushPromises();
+
+    expect(request).toHaveBeenCalledExactlyOnceWith("/api/chats/chat", {
+      method: "DELETE",
+    });
+    expect(refresh).toHaveBeenCalledExactlyOnceWith([
+      "workspace-list",
+      "workspace-categories",
+    ]);
+    expect(load).toHaveBeenCalledOnce();
+    await vi.waitFor(() =>
+      expect(useRouter().currentRoute.value.path).toBe("/chats"),
+    );
   });
 
   it("shows loading instead of the conversation and composer until the request completes", async () => {

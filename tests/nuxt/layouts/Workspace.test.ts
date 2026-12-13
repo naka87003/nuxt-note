@@ -131,9 +131,11 @@ async function mountWorkspace(
     categories,
     categoriesStatus,
     categoriesError,
+    refreshCategories: categoriesRequest.refresh,
     firstPage,
     listStatus,
     listError,
+    refreshList: listRequest.refresh,
     completeInitialListRequest() {
       listStatus.value = "success";
       initialListRequest.resolve(listRequest);
@@ -154,6 +156,23 @@ it("shows loading until the first list request succeeds", async () => {
   await flushPromises();
   expect(wrapper.find('[role="status"]').exists()).toBe(false);
   expect(wrapper.find(".content-list-item").exists()).toBe(true);
+});
+
+it("does not refresh the list or categories when returning to the tab", async () => {
+  const visibility = vi
+    .spyOn(document, "visibilityState", "get")
+    .mockReturnValue("visible");
+
+  try {
+    const { refreshCategories, refreshList } = await mountWorkspace();
+
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    expect(refreshList).not.toHaveBeenCalled();
+    expect(refreshCategories).not.toHaveBeenCalled();
+  } finally {
+    visibility.mockRestore();
+  }
 });
 
 it("keeps list nodes and scroll position during refreshes of the same query", async () => {
@@ -179,7 +198,7 @@ it("keeps list nodes and scroll position during refreshes of the same query", as
   expect(list.scrollTop).toBe(180);
 });
 
-it("resets appended items and pagination after refreshing the same query", async () => {
+it("resets appended items, pagination, and scroll after a mutation refresh", async () => {
   const { wrapper, firstPage, listStatus } = await mountWorkspace(
     "/notes?category=work",
     "success",
@@ -198,18 +217,27 @@ it("resets appended items and pagination after refreshing the same query", async
   await flushPromises();
   expect(wrapper.text()).toContain("Older note");
 
+  const workspace =
+    useState<ReturnType<typeof useWorkspace>["state"]["value"]>("workspace");
+
+  const list = wrapper.get(".list-scroll").element;
+  list.scrollTop = 180;
+
   listStatus.value = "pending";
   await flushPromises();
   expect(wrapper.text()).toContain("Older note");
+  expect(list.scrollTop).toBe(180);
 
   firstPage.value = {
     items: [{ ...item, title: "Refreshed note" }],
     nextOffset: 20,
   };
   listStatus.value = "success";
+  workspace.value.listScrollReset++;
   await flushPromises();
   expect(wrapper.text()).toContain("Refreshed note");
   expect(wrapper.text()).not.toContain("Older note");
+  expect(list.scrollTop).toBe(0);
 
   await wrapper.get(".list-scroll button").trigger("click");
   await flushPromises();

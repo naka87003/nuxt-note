@@ -3,9 +3,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import { defineComponent, ref } from "vue";
 import { createRouter, createMemoryHistory } from "vue-router";
-import { clearNuxtState, useError, useUserSession } from "#imports";
+import { clearNuxtState, useError, useState, useUserSession } from "#imports";
 import NotePage from "~/pages/notes/[id].vue";
 import NewNotePage from "~/pages/notes/new.vue";
+import type { useWorkspace } from "~/composables/useWorkspace";
 
 const { fetchNote, request, navigate, refreshWorkspace, addToast } = vi.hoisted(
   () => ({
@@ -411,6 +412,13 @@ it("refreshes a saved Note without warning when its category URL is already curr
   );
 
   navigate.mockResolvedValueOnce(await duplicatedNavigation());
+
+  const workspace =
+    useState<ReturnType<typeof useWorkspace>["state"]["value"]>("workspace");
+
+  const listRefresh = Promise.withResolvers<undefined>();
+  refreshWorkspace.mockReturnValueOnce(listRefresh.promise);
+
   await button(wrapper, "Edit").trigger("click");
   wrapper
     .getComponent({ name: "NoteEditor" })
@@ -419,6 +427,11 @@ it("refreshes a saved Note without warning when its category URL is already curr
   expect(refresh).toHaveBeenCalledOnce();
   expect(refreshWorkspace).toHaveBeenCalledWith("workspace-list");
   expect(refreshWorkspace).toHaveBeenCalledWith("workspace-categories");
+  expect(workspace.value.listScrollReset).toBe(0);
+
+  listRefresh.resolve(undefined);
+  await flushPromises();
+  expect(workspace.value.listScrollReset).toBe(1);
   expect(addToast).not.toHaveBeenCalled();
   expect(request).not.toHaveBeenCalled();
 });
@@ -457,5 +470,10 @@ it("does not report a post-deletion view error for duplicate navigation", async 
   expect(request).toHaveBeenCalledTimes(1);
   expect(refreshWorkspace).toHaveBeenCalledWith("workspace-list");
   expect(refreshWorkspace).toHaveBeenCalledWith("workspace-categories");
+
+  const workspace =
+    useState<ReturnType<typeof useWorkspace>["state"]["value"]>("workspace");
+
+  expect(workspace.value.listScrollReset).toBe(1);
   expect(wrapper.text()).not.toContain("could not be refreshed");
 });

@@ -10,7 +10,7 @@ definePageMeta({
 });
 
 const route = useRoute();
-const { location } = useWorkspace();
+const { location, resetListScroll } = useWorkspace();
 
 const {
   data: note,
@@ -58,6 +58,7 @@ async function saved(result: SavedNote) {
       refreshNuxtData("workspace-list"),
       refreshNuxtData("workspace-categories"),
     ]);
+    resetListScroll();
     if (error.value) throw error.value;
   } catch {
     if (!note.value) note.value = savedSnapshot;
@@ -131,6 +132,7 @@ async function remove() {
       refreshNuxtData("workspace-list"),
       refreshNuxtData("workspace-categories"),
     ]);
+    resetListScroll();
   } catch {
     failure.value =
       "The note was deleted, but the view could not be refreshed. Return to the note list or reload.";
