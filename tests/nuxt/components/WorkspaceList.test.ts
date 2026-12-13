@@ -28,7 +28,9 @@ const baseProps = {
 
 beforeEach(() => {
   clearNuxtState();
-  useUserSession().session.value = {
+  const { session } = useUserSession();
+  session.value = {};
+  session.value = {
     id: "test-session",
     user: {
       id: "owner",
@@ -191,6 +193,86 @@ describe("WorkspaceList", () => {
     await wrapper.get("input").setValue("missing");
     expect(wrapper.text()).toContain("No results found.");
     expect(wrapper.text()).not.toContain("No notes here yet.");
+  });
+
+  it("shows generation status only on the chat that is generating", async () => {
+    const wrapper = await mountList({
+      props: { ...baseProps, items: [item, { ...item, id: "other-chat" }] },
+      route: "/chats/other-chat",
+    });
+
+    const generations = useNuxtApp().$activeChatGenerations.value;
+    const rows = wrapper.findAll(".content-list-item");
+
+    expect(wrapper.find('[role="status"]').exists()).toBe(false);
+
+    try {
+      generations.set(item.id, {
+        id: "attempt",
+        chat: null,
+        failure: "",
+        canStop: true,
+        stopping: false,
+        progressLabel: "",
+        stop: vi.fn(),
+        abort: vi.fn(),
+      });
+      await nextTick();
+
+      expect(rows[0]!.get('.sr-only[role="status"]').text()).toBe(
+        "Generating…",
+      );
+      expect(rows[1]!.attributes("aria-current")).toBe("page");
+      expect(rows[1]!.find('[role="status"]').exists()).toBe(false);
+    } finally {
+      generations.delete(item.id);
+    }
+
+    await nextTick();
+    expect(wrapper.find('[role="status"]').exists()).toBe(false);
+  });
+
+  it("shows an unread response for a background chat until it is opened", async () => {
+    const wrapper = await mountList({
+      props: { ...baseProps, items: [item, { ...item, id: "other-chat" }] },
+      route: "/chats/other-chat",
+    });
+
+    const { $markChatResponseCompleted: completeResponse } = useNuxtApp();
+    const rows = wrapper.findAll(".content-list-item");
+
+    completeResponse(item.id);
+    completeResponse("other-chat");
+    await nextTick();
+
+    expect(rows[0]!.get('.sr-only[role="status"]').text()).toBe(
+      "Unread response",
+    );
+    expect(rows[1]!.find('[role="status"]').exists()).toBe(false);
+
+    await useRouter().push(`/chats/${item.id}`);
+    await nextTick();
+    expect(rows[0]!.attributes("aria-current")).toBe("page");
+    expect(wrapper.find('[role="status"]').exists()).toBe(false);
+  });
+
+  it("marks a response as read when its selected chat becomes visible", async () => {
+    const wrapper = await mountList({
+      props: { ...baseProps, items: [item] },
+      route: `/chats/${item.id}`,
+    });
+
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    visibility.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    useNuxtApp().$markChatResponseCompleted(item.id);
+    await nextTick();
+    expect(wrapper.get('[role="status"]').text()).toBe("Unread response");
+
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await nextTick();
+    expect(wrapper.find('[role="status"]').exists()).toBe(false);
   });
 
   it.each(["notes", "chats"])(

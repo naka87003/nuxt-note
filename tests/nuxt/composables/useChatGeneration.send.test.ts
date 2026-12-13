@@ -1,9 +1,10 @@
-import { mockNuxtImport } from "@nuxt/test-utils/runtime";
+import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { mountComposable } from "../helpers/mount-composable";
 import { ref } from "vue";
 import { beforeEach, expect, it, vi } from "vitest";
-import { useNuxtApp, useUserSession } from "#imports";
+import { useNuxtApp, useRouter, useUserSession } from "#imports";
 import type { ChatMessage, Conversation } from "#shared/types/chat";
+import WorkspaceList from "~/components/WorkspaceList.vue";
 import { useChatGeneration } from "~/composables/useChatGeneration";
 import { useWorkspace } from "~/composables/useWorkspace";
 
@@ -61,7 +62,7 @@ it.each(["completed", "failed"])(
       writer.write(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
 
     generate.mockResolvedValueOnce(new Response(stream.readable));
-    const { chat, generation, unmount } = await setup();
+    const { chat, generation, unmount } = await setup([], `stream-${status}`);
     generation.draft.value = "Question";
     const sending = generation.send();
     expect(generation.progressLabel.value).toBe("Saving message…");
@@ -98,6 +99,9 @@ it.each(["completed", "failed"])(
     });
     await writer.close();
     await sending;
+    expect(useNuxtApp().$unreadChatIds.has(chat.value.id)).toBe(
+      status === "completed",
+    );
     unmount();
   },
 );
@@ -347,6 +351,72 @@ function mockActiveStream(content: string) {
     controller.close();
   };
 }
+
+it("replaces the spinner with an unread dot after leaving a generating chat", async () => {
+  const { session } = useUserSession();
+  const router = useRouter();
+  const previousSession = session.value;
+  const previousRoute = router.currentRoute.value.fullPath;
+  session.value = {
+    id: "test-session",
+    user: {
+      id: "owner",
+      githubLogin: "fixture",
+      name: "Fixture",
+      avatarUrl: "",
+    },
+  };
+
+  try {
+    const wrapper = await mountSuspended(WorkspaceList, {
+      route: "/chats/chat?category=all",
+      props: {
+        heading: "All chats",
+        loading: false,
+        failed: false,
+        items: ["chat", "other-chat"].map((id) => ({
+          id,
+          title: id,
+          preview: "",
+          categoryId: null,
+          updatedAt: "2026-11-07T00:00:00Z",
+        })),
+      },
+    });
+
+    const chatLink = () => wrapper.get('a[href="/chats/chat?category=all"]');
+    const otherLink = wrapper.get('a[href="/chats/other-chat?category=all"]');
+    const complete = mockActiveStream("Partial answer");
+    const { generation, unmount } = await setup();
+    generation.draft.value = "Question";
+    const sending = generation.send();
+
+    await vi.waitFor(() => {
+      expect(chatLink().get('[role="status"]').text()).toBe("Generating…");
+    });
+
+    await router.push("/chats/other-chat?category=all");
+    unmount();
+    expect(otherLink.attributes("aria-current")).toBe("page");
+    expect(chatLink().get('[role="status"]').text()).toBe("Generating…");
+
+    await complete(" continued");
+    await sending;
+    expect(chatLink().get('[role="status"]').text()).toBe("Unread response");
+    expect(otherLink.find('[role="status"]').exists()).toBe(false);
+
+    await router.push("/chats/chat?category=all");
+    expect(router.currentRoute.value.params.id).toBe("chat");
+    await vi.waitFor(() => {
+      expect(chatLink().attributes("aria-current")).toBe("page");
+      expect(chatLink().find('[role="status"]').exists()).toBe(false);
+    });
+    wrapper.unmount();
+  } finally {
+    session.value = previousSession;
+    await router.replace(previousRoute);
+  }
+});
 
 it.each(["completed", "stopped"])(
   "continues generation after leaving and handles a %s response after reopening",

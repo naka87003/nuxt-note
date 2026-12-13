@@ -15,6 +15,7 @@ export function useChatGeneration(
   const {
     $activeChatGenerations: activeGenerations,
     $generatedChatTitles: generatedChatTitles,
+    $markChatResponseCompleted: markChatResponseCompleted,
   } = useNuxtApp();
 
   const { user } = useUserSession();
@@ -254,6 +255,7 @@ export function useChatGeneration(
         // and interruptions need to reload the server's partial state.
         if (terminalStatus === "completed") {
           target.generationId = null;
+          markChatResponseCompleted(target.id);
         } else {
           await reloadAfterInterruption(target.id, attempt).catch(() => {
             failure.value =

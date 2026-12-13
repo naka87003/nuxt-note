@@ -23,7 +23,12 @@ const props = defineProps<{
 const emit = defineEmits<{ retry: []; loadMore: [] }>();
 
 const { mode, state, location, filter, createLocation } = useWorkspace();
-const { $displayChatTitle: displayChatTitle } = useNuxtApp();
+
+const {
+  $activeChatGenerations: activeChatGenerations,
+  $displayChatTitle: displayChatTitle,
+  $unreadChatIds: unreadChatIds,
+} = useNuxtApp();
 
 const { data: categories } = useNuxtData<CategoriesResponse>(
   "workspace-categories",
@@ -215,15 +220,36 @@ function date(value: string) {
                 :class="{ active: route.params.id === item.id }"
                 :aria-current="route.params.id === item.id ? 'page' : undefined"
               >
-                <h3 class="line-clamp-2 text-sm font-medium">
-                  <TypewriterText
-                    v-if="mode === 'chats'"
-                    :text="displayChatTitle(item)"
-                  />
-                  <template v-else>
-                    {{ item.title || "Untitled note" }}
-                  </template>
-                </h3>
+                <div class="flex items-start justify-between gap-2">
+                  <h3 class="line-clamp-2 min-w-0 text-sm font-medium">
+                    <TypewriterText
+                      v-if="mode === 'chats'"
+                      :text="displayChatTitle(item)"
+                    />
+                    <template v-else>
+                      {{ item.title || "Untitled note" }}
+                    </template>
+                  </h3>
+                  <span
+                    v-if="mode === 'chats' && activeChatGenerations.has(item.id)"
+                    class="inline-flex h-5 shrink-0 items-center text-muted"
+                  >
+                    <UIcon
+                      name="i-lucide-loader-circle"
+                      class="size-4 motion-safe:animate-spin"
+                      aria-hidden="true"
+                    />
+                    <span class="sr-only" role="status">Generating…</span>
+                  </span>
+                  <span
+                    v-else-if="mode === 'chats' && unreadChatIds.has(item.id)"
+                    class="inline-flex h-5 w-4 shrink-0 items-center justify-center"
+                    title="Unread response"
+                  >
+                    <span class="size-2 rounded-full bg-primary" aria-hidden="true" />
+                    <span class="sr-only" role="status">Unread response</span>
+                  </span>
+                </div>
                 <p
                   v-if="item.preview"
                   class="mt-1 line-clamp-2 text-xs wrap-break-word text-dimmed"
