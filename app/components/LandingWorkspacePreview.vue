@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import { sortCategoriesByCount } from "#shared/utils/categories";
+import {
+  landingCategories,
+  landingDefaultCategory,
+  landingUncategorized,
+} from "~/utils/landing-categories";
 import { landingConversations } from "~/utils/landing-conversations";
 
 const props = withDefaults(
@@ -40,32 +46,40 @@ const previewAriaLabel = computed(() => {
   return "Example Notes workspace with categories, recent notes, and a Markdown note about Nuxt data fetching";
 });
 
-const noteCategories = [
-  { name: "English", count: 8 },
-  { name: "Nuxt", count: 6 },
-  { name: "TypeScript", count: 6 },
-];
+const countMode = computed(() => (isChat.value ? "chats" : "notes"));
 
-const chatCategories = [
-  { name: "English", count: 3 },
-  { name: "Nuxt", count: 4 },
-  { name: "TypeScript", count: 3 },
-];
+// The static preview includes a Nuxt note; the demo adds its note after saving.
+const addedNoteCategory = computed(() =>
+  interactive.value ? props.savedCategory : landingDefaultCategory.name,
+);
 
-const categories = computed(() => {
-  if (isChat.value) return chatCategories;
+const categories = computed(() =>
+  sortCategoriesByCount(
+    landingCategories.map((category) => ({
+      ...category,
+      _count: {
+        ...category._count,
+        notes:
+          category._count.notes +
+          Number(category.name === addedNoteCategory.value),
+      },
+    })),
+  ),
+);
 
-  // The static preview includes a Nuxt note; the demo adds its note after saving.
-  const addedNoteCategory = interactive.value ? props.savedCategory : "Nuxt";
+const uncategorizedCount = computed(
+  () =>
+    landingUncategorized._count[countMode.value] +
+    Number(
+      !isChat.value && addedNoteCategory.value === landingUncategorized.name,
+    ),
+);
 
-  return noteCategories.map((category) => ({
-    name: category.name,
-    count: category.count + Number(category.name === addedNoteCategory),
-  }));
-});
-
-const noteCount = computed(() =>
-  interactive.value ? 23 + Number(!!props.savedCategory) : 24,
+const totalCount = computed(() =>
+  categories.value.reduce(
+    (total, category) => total + category._count[countMode.value],
+    uncategorizedCount.value,
+  ),
 );
 
 const noteGroups = [
@@ -141,7 +155,7 @@ const visibleGroups = computed(() =>
         title:
           isFirstGroup && props.previewTitle ? props.previewTitle : item.title,
         summary: saved ? props.previewContent : item.summary,
-        category: saved ? props.savedCategory : "Nuxt",
+        category: saved ? props.savedCategory : landingDefaultCategory.name,
         updated: saved ? "Just now" : item.updated,
       },
     ];
@@ -196,26 +210,27 @@ const visibleGroups = computed(() =>
           <div class="sample-sidebar" aria-hidden="true">
             <div class="category-link" :class="{ selected: !!savedCategory }">
               <UIcon name="i-lucide-files" />
-              All {{ isChat ? "chats" : "notes" }}
-              <small>{{ isChat ? 12 : noteCount }}</small>
+              All {{ countMode }}
+              <small>{{ totalCount }}</small>
             </div>
             <div class="category-link">
               <UIcon name="i-lucide-folder" />
-              Uncategorized
-              <small>
-                {{ isChat ? 2 : 3 + Number(savedCategory === "Uncategorized") }}
-              </small>
+              {{ landingUncategorized.name }}
+              <small>{{ uncategorizedCount }}</small>
             </div>
             <p class="category-heading">Categories</p>
             <div
               v-for="category in categories"
-              :key="category.name"
+              :key="category.id"
               class="category-link"
-              :class="{ selected: !savedCategory && category.name === 'Nuxt' }"
+              :class="{
+                selected:
+                  !savedCategory && category.id === landingDefaultCategory.id,
+              }"
             >
               <UIcon name="i-lucide-folder" />
               {{ category.name }}
-              <small>{{ category.count }}</small>
+              <small>{{ category._count[countMode] }}</small>
             </div>
             <div class="new-category">+ New category</div>
             <div class="sample-tabs">
@@ -233,14 +248,20 @@ const visibleGroups = computed(() =>
             <div class="list-top">
               <div class="sample-list-heading">
                 <strong class="line-clamp-2 max-w-full wrap-anywhere">
-                  {{ savedCategory ? "All notes" : "Nuxt" }}
+                  {{
+                    savedCategory ? "All notes" : landingDefaultCategory.name
+                  }}
                 </strong>
                 <span class="sample-outline ms-auto shrink-0">
                   + New {{ isChat ? "Chat" : "note" }}
                 </span>
               </div>
               <div class="sample-search">
-                {{ savedCategory ? "Search notes…" : "Search in Nuxt…" }}
+                {{
+                  savedCategory
+                    ? "Search notes…"
+                    : `Search in ${landingDefaultCategory.name}…`
+                }}
               </div>
               <small>Grouped by last updated</small>
             </div>
@@ -281,7 +302,7 @@ const visibleGroups = computed(() =>
                         <span class="sample-category-prefix">
                           Category:&nbsp;
                         </span>
-                        Nuxt
+                        {{ landingDefaultCategory.name }}
                       </template>
                       <template v-else>Edit</template>
                     </span>

@@ -27,21 +27,6 @@ const sortedCategories = computed(() =>
   sortCategoriesByCount(props.data?.items ?? []),
 );
 
-const footerSummary = computed(() => {
-  const { data } = props;
-  if (!data) return;
-
-  const itemCount = data.totals[mode.value];
-  const categoryCount = data.items.length;
-
-  const itemLabel =
-    itemCount === 1 ? (mode.value === "notes" ? "note" : "chat") : mode.value;
-
-  const categoryLabel = categoryCount === 1 ? "category" : "categories";
-
-  return `${itemCount} ${itemLabel} · ${categoryCount} ${categoryLabel}`;
-});
-
 const tabs: TabsItem[] = [
   { label: "Notes", value: "notes", icon: "i-lucide-file-text" },
   { label: "Chats", value: "chats", icon: "i-lucide-message-circle" },
@@ -163,12 +148,6 @@ function categoryMenuItems(
       </UButton>
     </nav>
     <footer class="category-footer">
-      <p v-if="footerSummary" class="mb-3 text-xs text-dimmed">
-        {{ footerSummary }}
-      </p>
-      <div v-else-if="initialLoading" class="mb-3 py-0.5" aria-hidden="true">
-        <USkeleton class="h-3 w-28 motion-reduce:animate-none" />
-      </div>
       <UTabs
         :model-value="mode"
         :items="tabs"

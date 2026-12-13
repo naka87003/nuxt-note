@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import {
+  landingCategories,
+  landingDefaultCategory,
+  landingUncategorized,
+} from "~/utils/landing-categories";
+import {
   landingConversations,
   landingFetchExample as fetchExample,
 } from "~/utils/landing-conversations";
@@ -45,10 +50,10 @@ ${categoryFetchExample}
 - Handle loading and errors
 - Refresh when filters change`;
 
-const category = ref("Nuxt");
+const category = ref(landingDefaultCategory.name);
 
-const categoryOptions = ["Uncategorized", "English", "Nuxt", "TypeScript"].map(
-  (value) => ({ label: value, value }),
+const categoryOptions = [landingUncategorized, ...landingCategories].map(
+  ({ name }) => ({ label: name, value: name }),
 );
 
 const title = ref(initialTitle);
@@ -146,7 +151,7 @@ async function go(next: Step) {
   clearTimeout(transitionTimer);
 
   if (next === "chat" && (step.value === "done" || step.value === "edit")) {
-    category.value = "Nuxt";
+    category.value = landingDefaultCategory.name;
     title.value = initialTitle;
     markdown.value = initialMarkdown;
   }
@@ -231,7 +236,7 @@ async function go(next: Step) {
                 >
                   <span class="truncate">
                     <span class="chat-category-prefix">Category: </span>
-                    Nuxt
+                    {{ landingDefaultCategory.name }}
                   </span>
                 </UButton>
                 <UButton
