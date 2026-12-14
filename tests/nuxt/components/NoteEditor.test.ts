@@ -203,7 +203,7 @@ describe("NoteEditor", () => {
     await flushPromises();
     confirmation.resolve(true);
     await flushPromises();
-    expect(wrapper.emitted("cancel")).toHaveLength(1);
+    expect(wrapper.emitted("cancel")).toEqual([[false]]);
   });
 
   it("asks for confirmation through the registered route leave guard", async () => {
@@ -313,6 +313,47 @@ function action(
 }
 
 describe("NoteEditor conflicts", () => {
+  it("reports the conflict when the user confirms discarding their draft", async () => {
+    const wrapper = await conflictEditor();
+    await action(wrapper, "Keep editing").trigger("click");
+    await action(wrapper, "Cancel").trigger("click");
+
+    const confirmation = useNuxtApp().$unsavedChanges;
+    expect(confirmation.open.value).toBe(true);
+    confirmation.resolve(true);
+    await flushPromises();
+
+    expect(wrapper.emitted("cancel")).toEqual([[true]]);
+  });
+
+  it("keeps saving without showing an alert while fetching the latest version", async () => {
+    const { promise, resolve } = Promise.withResolvers<typeof latestNote>();
+    request
+      .mockRejectedValueOnce({ statusCode: 409 })
+      .mockReturnValueOnce(promise);
+
+    const wrapper = await mountSuspended(NoteEditor, {
+      props: { note: savedNote },
+      global: { stubs: { UModal: modal } },
+    });
+
+    await edit(wrapper);
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(request).toHaveBeenLastCalledWith("/api/notes/note-1", { retry: 0 });
+    expect(wrapper.getComponent(NoteEditorForm).props("saving")).toBe(true);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+
+    resolve(latestNote);
+    await flushPromises();
+    expect(wrapper.get('[role="dialog"]').text()).toContain(
+      "This note was updated elsewhere",
+    );
+    expect(wrapper.find('form [role="alert"]').exists()).toBe(false);
+  });
+
   it("preserves the draft and requires an explicit confirmation without displaying either full Note", async () => {
     const wrapper = await conflictEditor();
     const form = wrapper.getComponent(NoteEditorForm);
@@ -425,13 +466,21 @@ describe("NoteEditor conflicts", () => {
     expect(request).toHaveBeenCalledTimes(3);
     reject(new Error("offline"));
     await flushPromises();
-    expect(wrapper.get('[role="dialog"]').text()).toContain(
+    const dialog = wrapper.get('[role="dialog"]');
+    expect(dialog.get('[role="alert"]').text()).toContain(
       "Could not save your note",
     );
+    expect(wrapper.find('form [role="alert"]').exists()).toBe(false);
     expect(wrapper.getComponent(NoteEditorForm).props("markdown")).toBe(
       "Local body",
     );
     expect(wrapper.emitted("saved")).toBeUndefined();
+
+    await action(wrapper, "Keep editing").trigger("click");
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+    expect(wrapper.get('form [role="alert"]').text()).toContain(
+      "Could not save your note",
+    );
   });
 
   it("preserves a deleted Note's draft and prevents further writes", async () => {
@@ -464,10 +513,10 @@ it("keeps save success when the success callback throws instead of treating it a
   );
 
   await expect(result.save()).rejects.toBe(callbackError);
-  expect(result.saved.value).toBe(true);
+  expect(result.editingFinished.value).toBe(true);
   expect(result.saving.value).toBe(false);
   expect(result.failure.value).toBe("");
-  expect(result.confirmation.value).toBe(false);
+  expect(result.overwriteDialogOpen.value).toBe(false);
   await result.save();
   expect(request).toHaveBeenCalledTimes(1);
 });

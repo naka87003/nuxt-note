@@ -8,7 +8,7 @@ const props = defineProps<{
   inlineCategoryMenu?: boolean;
   dirty: boolean;
   saving?: boolean;
-  saved?: boolean;
+  editingFinished?: boolean;
   failure?: string;
   overLimit?: boolean;
   saveBlocked?: boolean;
@@ -19,7 +19,7 @@ const saveDisabled = computed(
   () =>
     !!(
       props.saving ||
-      props.saved ||
+      props.editingFinished ||
       props.overLimit ||
       props.saveBlocked ||
       (props.note && !props.dirty)
@@ -80,7 +80,7 @@ const visibleView = computed({
         type="button"
         color="neutral"
         variant="outline"
-        :disabled="saving || saved"
+        :disabled="saving || editingFinished"
         @click="emit('cancel')"
       >
         Cancel
@@ -121,7 +121,7 @@ const visibleView = computed({
           ref="titleInput"
           v-model="title"
           :maxlength="INPUT_LIMITS.noteTitle"
-          :disabled="saving || saved"
+          :disabled="saving || editingFinished"
           placeholder="Untitled note"
           size="xl"
           class="w-full"
@@ -132,7 +132,7 @@ const visibleView = computed({
           v-model="category"
           :items="categoryOptions"
           :portal="!inlineCategoryMenu"
-          :disabled="saving || saved"
+          :disabled="saving || editingFinished"
           size="xl"
           class="w-full"
         />
@@ -159,7 +159,7 @@ const visibleView = computed({
           :id="markdownId"
           v-model="markdown"
           :maxlength="INPUT_LIMITS.noteBody"
-          :disabled="saving || saved"
+          :disabled="saving || editingFinished"
           :rows="18"
           placeholder="Start writing…"
           class="note-markdown-input"

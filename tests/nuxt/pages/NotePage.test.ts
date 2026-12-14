@@ -159,7 +159,7 @@ async function deletionPage(route = "/notes/note-1") {
         UIcon: true,
         NoteEditor: {
           name: "NoteEditor",
-          emits: ["saved"],
+          emits: ["saved", "cancel"],
           template: "<div />",
         },
         MarkdownContent: {
@@ -184,6 +184,21 @@ function button(
 ) {
   return wrapper.findAll("button").find((item) => item.text() === label)!;
 }
+
+it.each([false, true])(
+  "refreshes the saved note on cancel only if editing conflicted (%s)",
+  async (conflicted) => {
+    const { wrapper, refresh } = await deletionPage();
+    await button(wrapper, "Edit").trigger("click");
+    wrapper.getComponent({ name: "NoteEditor" }).vm.$emit("cancel", conflicted);
+    await flushPromises();
+
+    expect(refresh).toHaveBeenCalledTimes(conflicted ? 1 : 0);
+    expect(wrapper.get("article").text()).toContain(
+      conflicted ? changed.markdown : original.markdown,
+    );
+  },
+);
 
 it("stops stale deletion, shows the latest content, and requires a new confirmation", async () => {
   const { wrapper, refresh } = await deletionPage();

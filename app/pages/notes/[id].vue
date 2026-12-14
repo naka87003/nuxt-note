@@ -37,6 +37,11 @@ const categoryName = computed(
       ?.name ?? "Uncategorized",
 );
 
+async function cancelEdit(conflicted: boolean) {
+  editing.value = false;
+  if (conflicted) await refresh();
+}
+
 async function saved(result: SavedNote) {
   const previousCategory = note.value?.categoryId;
   if (note.value) note.value = { ...note.value, ...result };
@@ -148,6 +153,7 @@ async function remove() {
           color="primary"
           variant="solid"
           class="min-w-20"
+          :disabled="status === 'pending'"
           @click="editing = true"
         >
           Edit
@@ -185,7 +191,7 @@ async function remove() {
       v-else-if="editing && note"
       :note="note"
       @saved="saved"
-      @cancel="editing = false"
+      @cancel="cancelEdit"
     />
     <div v-else class="note-reader">
       <UAlert

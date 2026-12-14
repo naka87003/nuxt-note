@@ -8,7 +8,7 @@ const props = defineProps<{ note?: SavedNote; initialDraft?: NoteDraft }>();
 
 const emit = defineEmits<{
   saved: [note: SavedNote];
-  cancel: [];
+  cancel: [conflicted: boolean];
 }>();
 
 const { loggedIn } = useUserSession();
@@ -21,11 +21,13 @@ const {
   dirty,
   overLimit,
   saving,
-  saved,
+  editingFinished,
   failure,
   unavailable,
-  confirmation,
+  conflicted,
+  overwriteDialogOpen,
   save,
+  overwrite,
 } = useNoteEditor({
   note: props.note,
   initialDraft: props.initialDraft,
@@ -79,9 +81,9 @@ onBeforeUnmount(() => {
 
 async function cancel() {
   if (await canLeave()) {
-    saved.value = true;
+    editingFinished.value = true;
     state.value.editor.dirty = false;
-    emit("cancel");
+    emit("cancel", conflicted.value);
   }
 }
 </script>
@@ -95,17 +97,17 @@ async function cancel() {
     :note="!!note"
     :dirty="dirty"
     :saving="saving"
-    :saved="saved"
-    :failure="failure"
+    :editing-finished="editingFinished"
+    :failure="overwriteDialogOpen ? undefined : failure"
     :over-limit="overLimit"
     :save-blocked="unavailable"
-    @save="save()"
+    @save="save"
     @cancel="cancel"
   />
   <NoteConflictDialog
-    v-model:open="confirmation"
+    v-model:open="overwriteDialogOpen"
     :saving="saving"
     :failure="failure"
-    @overwrite="save(true)"
+    @overwrite="overwrite"
   />
 </template>

@@ -25,13 +25,13 @@ export function useNoteEditor(options: NoteEditorOptions) {
   const version = options.note?.updatedAt;
   const conflicted = ref(false);
   const unavailable = ref(false);
-  const confirmation = ref(false);
+  const overwriteDialogOpen = ref(false);
   const overwriteVersion = ref<string>();
   const title = ref(initial.title);
   const markdown = ref(initial.markdown);
   const category = ref(initial.categoryId ?? "uncategorized");
   const saving = ref(false);
-  const saved = ref(false);
+  const editingFinished = ref(false);
   const failure = ref("");
 
   const overLimit = computed(
@@ -40,9 +40,17 @@ export function useNoteEditor(options: NoteEditorOptions) {
       markdown.value.length > INPUT_LIMITS.noteBody,
   );
 
+  const saveBlocked = computed(
+    () =>
+      saving.value ||
+      editingFinished.value ||
+      overLimit.value ||
+      unavailable.value,
+  );
+
   const dirty = computed(
     () =>
-      !saved.value &&
+      !editingFinished.value &&
       (!!options.initialDraft ||
         title.value !== initial.title ||
         markdown.value !== initial.markdown ||
@@ -57,7 +65,10 @@ export function useNoteEditor(options: NoteEditorOptions) {
   }));
 
   async function prepareOverwrite() {
-    if (saving.value || !noteId || unavailable.value || saved.value) return;
+    if (saving.value || !noteId || unavailable.value || editingFinished.value) {
+      return;
+    }
+
     saving.value = true;
     overwriteVersion.value = undefined;
 
@@ -68,7 +79,7 @@ export function useNoteEditor(options: NoteEditorOptions) {
 
       overwriteVersion.value = latest.updatedAt;
       failure.value = "";
-      confirmation.value = true;
+      overwriteDialogOpen.value = true;
     } catch (error) {
       unavailable.value = getErrorStatusCode(error) === 404;
       failure.value = unavailable.value
@@ -79,15 +90,24 @@ export function useNoteEditor(options: NoteEditorOptions) {
     }
   }
 
-  async function save(overwrite = false) {
-    if (saving.value || saved.value || overLimit.value || unavailable.value) {
+  async function save() {
+    if (saveBlocked.value || overwriteDialogOpen.value) return;
+    if (conflicted.value) return prepareOverwrite();
+
+    return submitDraft(version);
+  }
+
+  async function overwrite() {
+    const expectedVersion = overwriteVersion.value;
+
+    if (saveBlocked.value || !overwriteDialogOpen.value || !expectedVersion) {
       return;
     }
 
-    if (confirmation.value && !overwrite) return;
-    if (conflicted.value && !overwrite) return prepareOverwrite();
-    const expectedVersion = overwrite ? overwriteVersion.value : version;
-    if (overwrite && (!confirmation.value || !expectedVersion)) return;
+    return submitDraft(expectedVersion);
+  }
+
+  async function submitDraft(expectedVersion: string | undefined) {
     saving.value = true;
     failure.value = "";
     const body = draft.value;
@@ -111,14 +131,11 @@ export function useNoteEditor(options: NoteEditorOptions) {
 
       if (code === 409) {
         conflicted.value = true;
-        confirmation.value = false;
-        overwriteVersion.value = undefined;
+        overwriteDialogOpen.value = false;
         needsConfirmation = true;
-        failure.value =
-          "This note was updated elsewhere. Your changes are still here. Save again to confirm overwrite.";
       } else if (code === 404) {
         // A removed category can also cause 404, including while creating a new Note.
-        confirmation.value = false;
+        overwriteDialogOpen.value = false;
         failure.value = noteId
           ? "This note or its category is no longer available. Your changes are still here. Choose another category or reopen the note."
           : "The selected category is no longer available. Your changes are still here. Choose another category and try again.";
@@ -131,8 +148,8 @@ export function useNoteEditor(options: NoteEditorOptions) {
     }
 
     if (result) {
-      saved.value = true;
-      confirmation.value = false;
+      editingFinished.value = true;
+      overwriteDialogOpen.value = false;
       options.onSaved({
         ...body,
         title: body.title.trim() || "Untitled note",
@@ -151,10 +168,12 @@ export function useNoteEditor(options: NoteEditorOptions) {
     dirty,
     overLimit,
     saving,
-    saved,
+    editingFinished,
     failure,
     unavailable,
-    confirmation,
+    conflicted,
+    overwriteDialogOpen,
     save,
+    overwrite,
   };
 }

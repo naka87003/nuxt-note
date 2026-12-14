@@ -59,7 +59,7 @@ describe("NoteEditorForm", () => {
 
   it.each([
     { saving: true },
-    { saved: true },
+    { editingFinished: true },
     { overLimit: true },
     { saveBlocked: true },
     { note: true, dirty: false },
