@@ -1,7 +1,7 @@
 import { INPUT_LIMITS } from "#shared/utils/input-limits";
 
 export const NOTE_TITLE_INSTRUCTIONS =
-  "When choosing a Note title, make it understandable on its own. Omit the category name when it only serves as a classification label. Include it when it helps identify the subject. Honor any title explicitly requested by the user. ";
+  "When choosing a Note title, make it understandable on its own. Do not add the category name as a prefix, suffix, or parenthetical label. Include the category name when it is part of the subject itself. If the user explicitly specifies a title, follow their choice. ";
 
 export const NOTE_CONTENT_INSTRUCTIONS =
   `Note titles must fit ${INPUT_LIMITS.noteTitle} UTF-16 code units and the complete Markdown body must fit ${INPUT_LIMITS.noteBody} UTF-16 code units, including existing content, whitespace, and Markdown syntax; emoji may count as two units. ` +
