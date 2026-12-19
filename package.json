@@ -2,7 +2,7 @@
   "name": "nuxt-note",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "pnpm@12.30.1",
   "engines": {
     "node": ">=26.11.1 <27"
   },
@@ -33,21 +33,21 @@
     "test:chat": "node scripts/test-chat.mjs"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^4.0.133",
-    "@comark/plugin-shiki": "^0.10.0",
-    "@comark/vue": "^0.10.0",
-    "@fontsource-variable/inter": "^5.3.1",
-    "@modelcontextprotocol/server": "^2.5.0",
-    "@nuxt/ui": "^4.13.2",
+    "@ai-sdk/openai": "^4.0.140",
+    "@comark/plugin-shiki": "^0.10.1",
+    "@comark/vue": "^0.10.1",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@nuxt/ui": "^4.13.3",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@vercel/functions": "^3.13.0",
     "@vueuse/core": "^15.1.0",
-    "ai": "^7.1.4",
+    "ai": "^7.1.14",
     "dotenv": "^18.0.10",
     "htmlparser2": "^12.0.0",
     "nuxt": "^4.7.1",
-    "nuxt-auth-utils": "^0.6.4",
+    "nuxt-auth-utils": "^0.6.5",
     "pg": "^8.23.1",
     "shiki": "^4.6.1",
     "tailwindcss": "^4.3.5",
@@ -55,8 +55,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@iconify-json/lucide": "^1.2.165",
-    "@modelcontextprotocol/client": "^2.5.0",
+    "@iconify-json/lucide": "^1.2.167",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@nuxt/eslint": "^1.17.0",
     "@nuxt/test-utils": "^4.5.0",
     "@nuxtjs/storybook": "^10.0.4",
@@ -65,14 +65,14 @@
     "@types/pg": "^8.23.1",
     "@vue/test-utils": "^2.6.0",
     "chromatic": "^18.19.1",
-    "eslint": "^10.16.0",
-    "eslint-plugin-storybook": "^10.6.10",
+    "eslint": "^10.17.0",
+    "eslint-plugin-storybook": "^10.6.11",
     "happy-dom": "^21.0.4",
-    "prettier": "^3.10.2",
+    "prettier": "^3.10.3",
     "prisma": "^7.10.1",
-    "storybook": "^10.6.10",
+    "storybook": "^10.6.11",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
-    "vue-tsc": "^3.4.1"
+    "vue-tsc": "^3.4.3"
   }
 }
