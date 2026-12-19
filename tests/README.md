@@ -9,8 +9,7 @@ tests/
 │   ├── server/
 │   │   ├── api/           Route handlers, authentication and ownership
 │   │   └── utils/         Authentication, validation and output buffering
-│   ├── shared/utils/      Shared preview and date-grouping logic
-│   └── scripts/           Notebook import parsing and validation
+│   └── shared/utils/      Shared preview and date-grouping logic
 ├── nuxt/
 │   ├── components/        Mounted Vue components in the Nuxt environment
 │   ├── composables/       Client state and request flows in the Nuxt environment
@@ -68,14 +67,8 @@ pnpm exec vitest --clearCache
 
 ## Dedicated PostgreSQL and AI suites
 
-```bash
-pnpm test:integration      # 20 category move/merge checks with temporary Docker PostgreSQL
-pnpm test:ai               # One real-model tool-use check (billable)
-```
-
-Neither command skips tests when prerequisites are missing: it exits with an
-error. These suites use their own Vitest configs and do not start the Nuxt test
-environment.
+These suites use their own Vitest configs and run outside the Nuxt test
+environment. Missing prerequisites cause the commands to fail.
 
 ### PostgreSQL
 
@@ -84,6 +77,9 @@ Start Docker, then run:
 ```bash
 pnpm test:integration
 ```
+
+The suite checks Note and Chat category moves and merges, including concurrent
+reassignment, stale writes, and preservation of active Chat generation.
 
 The command starts a disposable `postgres:17-alpine` container (downloading the
 image on first use), binds PostgreSQL to an available loopback port, applies all
@@ -105,31 +101,21 @@ The test checks that the model uses tools to read and edit a linked Note even
 after an earlier incorrect refusal. It is an optional model/prompt regression
 check; it does not access a real database and is not part of `pnpm test`.
 
-## Other integration checks
+## Other disposable database checks
 
-Agent access also has an explicit real-database check: build and apply its
-migration first, then run `pnpm test:agent --live`. Unlike the disposable commands
-below, this loads `.env`, uses an existing user, and creates narrowly identified
-verification records which it removes in `finally`. See the
-[saved Notes MCP guide](../docs/mcp-notes.md) before running it.
+| Command          | Prerequisites           | Scope                                                                            |
+| ---------------- | ----------------------- | -------------------------------------------------------------------------------- |
+| `pnpm test:db`   | Docker                  | Applies the migration and runs `database/` SQL fixtures/assertions               |
+| `pnpm test:chat` | Docker and `pnpm build` | Exercises the built HTTP server with temporary PostgreSQL and a mock AI provider |
 
-`pnpm check:mcp:remote` is a read-only check of the configured remote MCP credentials.
-It searches and reads one Note without printing its contents.
-
-| Command                                 | Prerequisites           | Scope                                                                            |
-| --------------------------------------- | ----------------------- | -------------------------------------------------------------------------------- |
-| `pnpm test:db`                          | Docker                  | Applies the migration and runs `database/` SQL fixtures/assertions               |
-| `pnpm test:chat`                        | Docker and `pnpm build` | Exercises the built HTTP server with temporary PostgreSQL and a mock AI provider |
-| `node scripts/test-notebook-import.mjs` | Docker                  | Checks preview, ownership, rollback and repeat imports using synthetic CSV files |
-
-All four disposable DB scripts (`test:integration`, `test:db`, `test:chat`, and
-Notebook import) use `scripts/lib/test-database.mjs` to apply every committed SQL
+The disposable DB scripts (`test:integration`, `test:db`, and `test:chat`)
+use `scripts/lib/test-database.mjs` to apply every committed SQL
 migration in directory order before adding their fixtures. The same helper
 removes containers and volumes on completion, failure, `SIGINT`, and `SIGTERM`.
-Child app/runner processes and Notebook temporary files are cleaned up as well.
+Child app and runner processes are cleaned up as well.
 Force-killing the process (`SIGKILL`) cannot run cleanup handlers.
 
-The disposable integration scripts in the table are separate from `pnpm test`. They do not load application credentials or target the configured application database. Real GitHub OAuth remains a manual check. See [development](../docs/development.md) and [Notebook migration](../docs/notebook-migration.md) for details.
+These checks run separately from `pnpm test`, using temporary databases and test credentials.
 
 Browser Note updates and deletions use the same owner-scoped, version-checked
 operations as Chat and MCP. Unit tests cover missing/invalid versions, atomic
@@ -139,3 +125,29 @@ repeated conflicts, cancellation, and reopening deletion confirmation after
 refreshing the latest content. The disposable `pnpm test:chat` HTTP smoke also
 checks version validation, stale writes, concurrent saves, and confirmed-version
 overwrite against PostgreSQL.
+
+### Browser preview
+
+With Docker running, build the app and run `pnpm test:chat --preview`. Open
+<http://127.0.0.1:3012/chats/new> to use an authenticated fixture with a temporary
+database and a mock AI provider. Stop the preview with Ctrl+C. Verify real GitHub
+OAuth separately using the [development guide](../docs/development.md#running-and-verifying-the-app).
+
+## MCP checks
+
+For a read-only connection check, copy `.env.mcp.example` to `.env.mcp.local` and
+set `NUXT_NOTE_URL` and `NUXT_NOTE_TOKEN`, or set those variables in the process
+environment. Start Nuxt first if targeting a local app. Run `pnpm check:mcp:remote`
+to list tools and read a saved Note if one exists, with Note content omitted from
+the output.
+
+For the real-database check, build the app and apply pending migrations before
+running `pnpm test:agent --live`. The script loads `.env`, uses an existing user,
+and creates verification Notes, a temporary second user, and tokens. It checks
+authenticated operations, owner isolation, version conflicts, token deletion,
+and HTTP boundaries. The app process runs locally and the database may be hosted
+or production. The check makes no AI requests.
+
+The script removes only its own verification records and omits existing Note
+content from the output. An interrupted run can require manual cleanup. Use the
+[MCP connection guide](../docs/mcp-notes.md#connect-remotely) to set up an agent.

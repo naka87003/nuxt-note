@@ -14,7 +14,7 @@ PostgreSQL access, and AI streaming. Keep the framework-managed output settings.
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Repository / root | `naka87003/nuxt-note`, repository root                                                                                    |
 | Production branch | `main`                                                                                                                    |
-| Node              | Match the `engines` requirement in `package.json` and `.nvmrc`; verify build/runtime logs                                 |
+| Node              | Use Node.js 26.x and check the build and Function versions against `engines.node` in `package.json`                       |
 | Package manager   | Use the version pinned in `package.json`; verify install logs                                                             |
 | Install           | Frozen lockfile installation; retain postinstall for Nuxt preparation and Prisma generation                               |
 | Build             | `pnpm build` (Prisma generation + Nuxt build; no migrations)                                                              |
@@ -24,6 +24,9 @@ PostgreSQL access, and AI streaming. Keep the framework-managed output settings.
 | Cache             | No shared/CDN caching or prerendering of authenticated pages, APIs, or OAuth/session routes                               |
 
 Enter the build command as plain `pnpm build`, without Markdown backticks.
+Vercel manages Node.js minor and patch updates. To verify the deployed versions,
+run `node -v` in the Build Command and log `process.version` inside a Function.
+The build and Function versions can differ.
 Check streaming, disconnection, partial persistence, retry, and stale-generation
 recovery on Vercel itself. Local checks do not establish hosted behavior.
 

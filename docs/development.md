@@ -74,17 +74,9 @@ Server APIs use `getAuthenticatedUserId` from `server/utils/auth.ts`.
 
 ## Tests
 
-Run `pnpm test` for unit and Nuxt tests. `pnpm test:integration` separately runs
-category move/merge checks with a temporary PostgreSQL database in Docker; database
-creation, migrations, and cleanup are automatic. `pnpm test:ai` makes billable model requests and requires
-an API key. Missing prerequisites fail these dedicated commands rather than
-skipping tests. The existing `pnpm test:db` requires Docker;
-`pnpm test:chat` also requires a build. See the [test guide](../tests/README.md)
-for disposable integration checks and coverage limits.
-
-For browser checks with mock AI and a disposable database, run
-`pnpm test:chat --preview` after building. It serves an authenticated fixture at
-`http://127.0.0.1:3012/chats/new` until Ctrl+C; it does not test real GitHub OAuth.
+Run `pnpm test` for unit and Nuxt tests. See the [test guide](../tests/README.md)
+for integration commands, prerequisites, and the
+[local browser preview](../tests/README.md#browser-preview).
 
 ## Running and verifying the app
 

@@ -13,8 +13,9 @@ Production: [nuxt-note.com](https://nuxt-note.com), hosted on Vercel.
 Use the Node.js version in `.nvmrc` and the pnpm version pinned in `package.json`.
 
 ```bash
-nvm use
-corepack enable
+nvm install
+npm install --global corepack
+corepack enable pnpm
 pnpm install
 cp .env.example .env
 ```
@@ -57,7 +58,6 @@ See the [MCP guide](docs/mcp-notes.md) for authentication and supported operatio
 - [Deployment](docs/deployment.md): Vercel, production environment variables, and release checks.
 - [Design](docs/design.md): Figma references and design workflow.
 - [Assets](docs/assets/README.md): illustrations, logos, and social sharing image updates.
-- [Notebook migration](docs/notebook-migration.md): import and verification procedures.
 
 Use English for project documentation, code comments, and UI text. Users may write
 Notes and Chat messages in any language.
@@ -70,6 +70,6 @@ server/       APIs, OAuth, and database access
 shared/       Types and shared logic
 prisma/       Database schema and migrations
 tests/        Unit, Nuxt, and database tests
-scripts/      Verification and import tools
+scripts/      Verification tools
 docs/         Specification and operating guides
 ```

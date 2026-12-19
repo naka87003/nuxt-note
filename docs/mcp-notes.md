@@ -4,11 +4,29 @@ Saved Notes are available through a remote **Streamable HTTP** MCP endpoint at
 `/mcp`. Users register the URL and their token in a compatible agent;
 no repository clone, Node.js installation, or local MCP program is required.
 
-```text
-Agent host → HTTPS /mcp → token verification → owner-scoped Note operations → PostgreSQL
-```
+## Connect remotely
 
-The remote endpoint calls the shared server-side Note operations directly.
+Open **Profile menu → Agent access** for the connection URL, token creation,
+and setup instructions, including a copyable Codex configuration example.
+
+The endpoint is `/mcp` on the application's origin and requires **Streamable HTTP
+with a custom `Authorization: Bearer <token>` header**. Keep tokens in private
+client settings, never in URLs, chat messages, or version control. Tokens can only
+be copied while visible after issuance; they cannot be displayed again later.
+
+The endpoint does not implement OAuth discovery or authorization. Clients that
+require OAuth and cannot send a custom Bearer header need additional integration.
+Native clients typically send no `Origin` header. Browser clients must use the
+site's own origin or an origin allowed by `NUXT_MCP_ALLOWED_ORIGINS`.
+
+## Verify the connection
+
+After reconnecting the agent, try the example prompt on the Agent access page.
+Have at least one saved Note available. Check the activity for actual MCP tool
+calls; no token should appear in tool arguments or results.
+
+For a developer check from the terminal, see
+[MCP checks in the test guide](../tests/README.md#mcp-checks).
 
 ## Use Notes from the in-app Chat
 
@@ -220,58 +238,7 @@ Notes or Chats as relevant and asks for a new message if further changes are nee
 is not stored separately from the assistant's text, so Chat must verify current
 state rather than infer successful writes from an interrupted response.
 
-## Connect remotely
-
-Open **Profile menu → Agent access** for the connection URL, token creation,
-and setup instructions, including a copyable Codex configuration example.
-No repository clone or local MCP process is required.
-
-The endpoint is `/mcp` on the application's origin and requires **Streamable HTTP
-with a custom `Authorization: Bearer <token>` header**. Keep tokens in private
-client settings, never in URLs, chat messages, or version control. Tokens can only
-be copied while visible after issuance; they cannot be displayed again later.
-
-The endpoint does not implement OAuth discovery or authorization. Clients that
-require OAuth and cannot send a custom Bearer header need additional integration.
-Native clients typically send no `Origin` header. Browser clients must use the
-site's own origin or an origin allowed by `NUXT_MCP_ALLOWED_ORIGINS`.
-
-## Deploy the endpoint
-
-Deploy the Nuxt application with its database/session configuration and apply
-pending migrations through the [deployment procedure](deployment.md).
-The [domain configuration](deployment.md#domain-and-mcp-configuration) defines
-`public.siteUrl`, optional browser origins, and accepted hosts. Leave
-`NUXT_PUBLIC_SITE_URL` and `NUXT_MCP_ALLOWED_ORIGINS` unset for the current
-production domain and native clients such as Codex. The site origin is
-`https://nuxt-note.com`; the MCP client URL is `https://nuxt-note.com/mcp`.
-
-The handler creates a fresh MCP instance per authenticated request and stores no
-user sessions in memory. It serves current SDK requests and a stateless fallback
-for 2025-era MCP clients. Modern responses use `auto` mode: JSON unless a handler
-emits a mid-call notification, which switches the response to a finite SSE
-exchange. Legacy responses may also use finite SSE. There is no persistent GET stream, HTTP session ID, or tool
-subscription support. GET and DELETE return 405. Every POST, including discovery,
-requires a valid token; a browser session cookie alone is not sufficient.
-Requests are limited to 64 KiB and responses use `private, no-store` even for legacy
-SSE. Invalid or deleted tokens receive HTTP 401. Tool errors hide database
-details.
-
-Verify URL/authentication, owner isolation, search/reading, and token deletion on the
-hosted deployment before treating it as validated in production. Local checks do
-not establish hosting behavior.
-
-## Verify the connection
-
-After reconnecting the agent, try the example prompt on the Agent access page.
-Have at least one saved Note available. Check the activity for actual MCP tool
-calls; no token should appear in tool arguments or results.
-
-For a read-only remote terminal check, run `pnpm check:mcp:remote` with Nuxt
-running and `.env.mcp.local` configured from `.env.mcp.example` (or set
-`NUXT_NOTE_URL` and `NUXT_NOTE_TOKEN` in the process environment). This developer
-check discovers the available tools and reads one Note, without printing its contents.
-Ordinary users only configure their agent and do not need this repository or file.
+## Tool reference
 
 | Tool                   | Arguments                                                              | Result                                                                     |
 | ---------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -427,54 +394,36 @@ An operation already in flight may finish. Already retrieved text remains in the
 agent's context. Issue a new token and update the agent's private connection
 settings when replacing a deleted token. No deleted-token history is retained.
 
+## Deploy the endpoint
+
+Deploy the Nuxt application with its database/session configuration and apply
+pending migrations through the [deployment procedure](deployment.md).
+See [domain and MCP configuration](deployment.md#domain-and-mcp-configuration)
+for the endpoint URL, accepted hosts, and browser origins.
+
+```text
+Agent host → HTTPS /mcp → token verification → owner-scoped Note operations → PostgreSQL
+```
+
+The remote endpoint calls the shared server-side Note operations directly.
+
+The handler creates a fresh MCP instance per authenticated request and stores no
+user sessions in memory. It serves current SDK requests and a stateless fallback
+for 2025-era MCP clients. Modern responses use `auto` mode: JSON unless a handler
+emits a mid-call notification, which switches the response to a finite SSE
+exchange. Legacy responses may also use finite SSE. There is no persistent GET stream, HTTP session ID, or tool
+subscription support. GET and DELETE return 405. Every POST, including discovery,
+requires a valid token; a browser session cookie alone is not sufficient.
+Requests are limited to 64 KiB and responses use `private, no-store` even for legacy
+SSE. Invalid or deleted tokens receive HTTP 401. Tool errors hide database
+details.
+
+Verify URL/authentication, owner isolation, search/reading, and token deletion on the
+hosted deployment before treating it as validated in production. Local checks do
+not establish hosting behavior.
+
 ## Verification
 
-Use the [test guide](../tests/README.md) for standard unit, Nuxt, and disposable
-integration checks. The commands below are opt-in and have different side effects.
-
-### Live AI with fake Notes
-
-```bash
-pnpm test:ai
-```
-
-Loads `.env` for the API key and optional model and makes billable AI requests.
-Notes are mocked; no database is accessed. This test is excluded from the normal
-suite and does not verify production or a real database. A missing API key fails
-the dedicated command instead of skipping the test.
-
-### Real database integration
-
-```bash
-pnpm test:agent --live
-```
-
-Build the app and apply pending migrations first. This check loads `.env`, uses
-the configured database and an existing user, and creates verification Notes,
-a temporary second user, and tokens. It exercises authenticated MCP operations,
-owner isolation, version conflicts, token deletion, and HTTP boundaries without AI
-requests. The app process is local; the database may still be hosted or production.
-
-Only records identified by the run's random marker/IDs are removed in `finally`.
-Existing Notes are not edited or deleted and their content is not printed.
-An interrupted run may require cleanup of its verification records. This command
-does not deploy the app or register an agent connection.
-
-### Bulk move database checks
-
-`tests/integration/category-moves.test.ts` contains explicit checks
-against a disposable local PostgreSQL database for both Note and Chat moves,
-including concurrent reassignment, stale-write rejection, and active generation
-preservation. Start Docker, then run:
-
-```sh
-pnpm test:integration
-```
-
-These checks use unique fixture users and never read the application's database
-configuration. The command creates a temporary PostgreSQL container, applies the
-migrations, runs the tests, and removes the container on completion, failure,
-Ctrl+C, or SIGTERM.
-It supplies its own test DB URL and ignores caller-provided DB URLs. The ordinary
-test suite excludes these checks. See the [test guide](../tests/README.md#postgresql)
-for prerequisites.
+See the test guide for [MCP checks](../tests/README.md#mcp-checks),
+[AI checks with mocked Notes](../tests/README.md#ai), and
+[category move and merge checks](../tests/README.md#postgresql).
