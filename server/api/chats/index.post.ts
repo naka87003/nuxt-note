@@ -1,7 +1,7 @@
 import { createError } from "nuxt/server";
 import { getAuthenticatedUserId } from "~~/server/utils/auth";
 import { ownedCategory } from "~~/server/utils/categories";
-import { getPrisma } from "~~/server/utils/prisma";
+import { getPrisma, isUniqueViolation } from "~~/server/utils/prisma";
 import { createChatInputSchema } from "~~/server/utils/input-schemas";
 import { parseInput } from "~~/server/utils/parse-input";
 
@@ -13,10 +13,9 @@ export default defineEventHandler(async (event) => {
   const id = input.chatId;
   const prisma = getPrisma();
 
-  const existing = await prisma.chat.findFirst({
-    where: { id, userId },
-    include: { messages: { where: { id: message.id } } },
-  });
+  const existing = await prisma.orm.public.Chat.where({ id, userId })
+    .include("messages", (messages) => messages.where({ id: message.id }))
+    .first();
 
   if (existing) {
     if (existing.messages[0]?.content !== message.content) {
@@ -32,23 +31,16 @@ export default defineEventHandler(async (event) => {
   const categoryId = await ownedCategory(userId, input.categoryId);
 
   try {
-    await prisma.chat.create({
-      data: {
-        id,
-        userId,
-        categoryId,
-        title: null,
-        messages: { create: { ...message, role: "user" } },
-      },
+    await prisma.orm.public.Chat.create({
+      id,
+      userId,
+      categoryId,
+      title: null,
+      messages: (messages) => messages.create({ ...message, role: "user" }),
     });
   } catch (error) {
     // Concurrent repeats never create another chat or user message.
-    if (
-      error &&
-      typeof error === "object" &&
-      "code" in error &&
-      error.code === "P2002"
-    ) {
+    if (isUniqueViolation(error)) {
       throw createError({
         statusCode: 409,
         statusMessage: "Request already received. Please try again.",

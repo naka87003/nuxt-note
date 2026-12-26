@@ -3,5 +3,8 @@ node_modules
 storybook-static
 .output
 generated
+prisma/contract.d.ts
+prisma/contract.json
+migrations/
 pnpm-lock.yaml
 coverage

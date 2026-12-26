@@ -47,27 +47,36 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 ## Database initialization
 
-The single `20261103000000_init` migration creates User, Category, Note, Chat,
-Message, AgentToken, the MessageRole enum, indexes, foreign keys, the Message
-status CHECK constraint, and RLS on all six application tables. Tokens have no
-scopes, expiration, or revocation columns. No data is imported or seeded.
+The Prisma 8 baseline creates the six application tables, the `MessageRole`
+enum, indexes, foreign keys, the Message status check, and row-level security.
+The CLI uses `DIRECT_URL` and falls back to `DATABASE_URL`.
 
-For a new empty database:
+For a new empty database, run `pnpm db:migrate`. For a database already on the
+Prisma 7 schema, sign it once before migrating:
 
 ```bash
-pnpm db:generate
-pnpm db:validate
+pnpm exec prisma db sign --no-advance-ref
+pnpm exec prisma db verify
 pnpm db:migrate
 ```
 
-`db:migrate` applies committed SQL without a shadow database. Installation and
-builds do not apply migrations automatically. The database role used by Prisma
-must have the required permissions; RLS does not replace server ownership checks.
+Signing checks the existing schema and records its contract signature. The
+matching baseline then has no operations to apply. Back up the database before
+the production cutover and retain the legacy `_prisma_migrations` table as
+migration history.
 
-For an existing database, use `pnpm exec prisma migrate status` to check the
-applied history, then `pnpm db:migrate` to apply any new migrations. Do not replay
-the init or reset a populated database. Add new migrations for subsequent schema
-changes rather than editing the applied init or deleting migration history.
+For subsequent schema changes, edit `prisma/contract.prisma`, run
+`pnpm db:generate`, and plan a migration with
+`pnpm exec prisma migration plan --name <migration-name>`. Review the plan and
+apply it to the development database with `pnpm exec prisma db migrate`, which
+advances the local `db` ref. Commit the emitted contract files and the
+migration and ref changes together. `pnpm db:migrate` applies the committed
+migration graph without advancing the repository ref. Development and builds
+use the checked-in `prisma/contract.json` and `prisma/contract.d.ts`.
+
+`pnpm install` links the `prisma-8` agent skill from the installed PostgreSQL package
+into `.agents/skills/`. Prisma's separate skill-copy check is disabled for
+this workspace.
 
 Session identity and ownership are defined in the [specification](specification.md#data-boundaries).
 Server APIs use `getAuthenticatedUserId` from `server/utils/auth.ts`.

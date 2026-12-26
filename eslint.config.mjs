@@ -4,8 +4,8 @@ import storybook from "eslint-plugin-storybook";
 import stylistic from "@stylistic/eslint-plugin";
 
 export default withNuxt(
+  { ignores: ["storybook-static/**", "prisma/contract.d.ts", "migrations/**"] },
   {
-    ignores: ["storybook-static/**"],
     plugins: { "@stylistic": stylistic },
     rules: {
       curly: ["error", "multi-line", "consistent"],

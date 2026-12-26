@@ -8,7 +8,6 @@ try {
   database = await startTestDatabase({
     name: `nuxt-note-foundation-test-${process.pid}-${Date.now()}`,
     database: "nuxt_note_foundation_test",
-    publish: false,
   });
 
   const sql = [

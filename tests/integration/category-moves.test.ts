@@ -9,9 +9,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "~~/generated/prisma/client";
-import { getPrisma } from "~~/server/utils/prisma";
+import { createPrisma, getPrisma } from "~~/server/utils/prisma";
 import {
   moveOwnedCategoryNotes,
   updateOwnedNoteTitle,
@@ -24,7 +22,10 @@ import {
 import { mergeOwnedCategories } from "~~/server/utils/category-merges";
 import { saveGeneration } from "~~/server/utils/chat-generation";
 
-vi.mock("~~/server/utils/prisma", () => ({ getPrisma: vi.fn() }));
+vi.mock("~~/server/utils/prisma", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~~/server/utils/prisma")>()),
+  getPrisma: vi.fn(),
+}));
 vi.mock("nuxt/server", () => ({
   createError: (details: object) => Object.assign(new Error(), details),
 }));
@@ -48,7 +49,7 @@ if (
 }
 
 describe("bulk category moves in PostgreSQL", () => {
-  let db: PrismaClient;
+  let db: ReturnType<typeof createPrisma>;
   const owner = randomUUID();
   const other = randomUUID();
   const source = randomUUID();
@@ -62,112 +63,110 @@ describe("bulk category moves in PostgreSQL", () => {
 
   beforeAll(() => {
     databaseUrl.searchParams.set("application_name", applicationName);
-    db = new PrismaClient({
-      adapter: new PrismaPg({ connectionString: databaseUrl.href, max: 5 }),
-    });
+    db = createPrisma(databaseUrl.href);
     vi.mocked(getPrisma).mockReturnValue(db);
   });
 
   beforeEach(async () => {
-    await db.user.createMany({
-      data: [owner, other].map((id) => ({
+    await db.orm.public.User.createAll(
+      [owner, other].map((id) => ({
         id,
         githubId: id,
         githubLogin: id,
         name: "Test",
       })),
-    });
-    await db.category.createMany({
-      data: [
-        { id: source, userId: owner, name: "Source", nameKey: "source" },
-        { id: target, userId: owner, name: "Target", nameKey: "target" },
-        { id: foreign, userId: other, name: "Foreign", nameKey: "foreign" },
-      ],
-    });
-    await db.note.createMany({
-      data: [
-        {
-          id: noteId,
-          userId: owner,
-          categoryId: source,
-          title: "Original title",
-          markdown: "# Original",
-          updatedAt: version,
-        },
-        {
-          userId: owner,
-          categoryId: target,
-          title: "Target note",
-          markdown: "Target",
-          updatedAt: version,
-        },
-        {
-          id: uncategorized,
-          userId: owner,
-          categoryId: null,
-          title: "Uncategorized",
-          markdown: "Uncategorized",
-          updatedAt: version,
-        },
-        {
-          userId: other,
-          categoryId: source,
-          title: "Other owner",
-          markdown: "Secret",
-          updatedAt: version,
-        },
-      ],
-    });
-    await db.chat.create({
-      data: {
-        id: chatId,
+    );
+    await db.orm.public.Category.createAll([
+      { id: source, userId: owner, name: "Source", nameKey: "source" },
+      { id: target, userId: owner, name: "Target", nameKey: "target" },
+      { id: foreign, userId: other, name: "Foreign", nameKey: "foreign" },
+    ]);
+    await db.orm.public.Note.createAll([
+      {
+        id: noteId,
         userId: owner,
         categoryId: source,
-        title: "Keep this Chat",
+        title: "Original title",
+        markdown: "# Original",
         updatedAt: version,
-        generationId: "attempt",
-        generationStartedAt: version,
-        messages: {
-          create: [
-            { role: "user", content: "Original question" },
-            {
-              role: "assistant",
-              content: "Partial answer",
-              status: "generating",
-            },
-          ],
-        },
       },
+      {
+        userId: owner,
+        categoryId: target,
+        title: "Target note",
+        markdown: "Target",
+        updatedAt: version,
+      },
+      {
+        id: uncategorized,
+        userId: owner,
+        categoryId: null,
+        title: "Uncategorized",
+        markdown: "Uncategorized",
+        updatedAt: version,
+      },
+      {
+        userId: other,
+        categoryId: source,
+        title: "Other owner",
+        markdown: "Secret",
+        updatedAt: version,
+      },
+    ]);
+    await db.orm.public.Chat.create({
+      id: chatId,
+      userId: owner,
+      categoryId: source,
+      title: "Keep this Chat",
+      updatedAt: version,
+      generationId: "attempt",
+      generationStartedAt: version,
+      messages: (messages) =>
+        messages.create([
+          { role: "user", content: "Original question" },
+          {
+            role: "assistant",
+            content: "Partial answer",
+            status: "generating",
+          },
+        ]),
     });
   });
   afterEach(async () => {
-    await db.user.deleteMany({ where: { id: { in: [owner, other] } } });
+    await db.orm.public.User.where((row) =>
+      row.id.in([owner, other]),
+    ).deleteAndCount();
   });
   afterAll(async () => {
-    if (db) await db.$disconnect();
+    if (db) await db.close();
   });
 
   it("merges Notes and Chats, deletes only the source, and preserves content and active generation", async () => {
     // Remove the deliberately invalid cross-owner assignment from the move fixture.
-    await db.note.deleteMany({ where: { userId: other, categoryId: source } });
+    await db.orm.public.Note.where({
+      userId: other,
+      categoryId: source,
+    }).deleteAndCount();
 
-    const beforeNote = await db.note.findUniqueOrThrow({
-      where: { id: noteId },
-    });
+    const beforeNote = await db.orm.public.Note.where({
+      id: noteId,
+    }).firstOrThrow();
 
-    const beforeChat = await db.chat.findUniqueOrThrow({
-      where: { id: chatId },
-      include: { messages: { orderBy: { id: "asc" } } },
-    });
+    const beforeChat = await db.orm.public.Chat.where({ id: chatId })
+      .include("messages", (relation) =>
+        relation.orderBy((row) => row.id.asc()),
+      )
+      .firstOrThrow();
 
-    const beforeTarget = await db.category.findUniqueOrThrow({
-      where: { id: target },
-    });
+    const beforeTarget = await db.orm.public.Category.where({
+      id: target,
+    }).firstOrThrow();
 
-    const untouched = await db.note.findMany({
-      where: { id: { not: noteId } },
-      orderBy: { id: "asc" },
-    });
+    const untouched = await db.orm.public.Note.where((row) =>
+      row.id.neq(noteId),
+    )
+      .orderBy((row) => row.id.asc())
+      .all();
 
     expect(
       await mergeOwnedCategories(
@@ -182,30 +181,34 @@ describe("bulk category moves in PostgreSQL", () => {
       movedChatCount: 1,
       currentChatMoved: true,
     });
-    expect(await db.category.findUnique({ where: { id: source } })).toBeNull();
-    expect(await db.category.findUnique({ where: { id: target } })).toEqual(
+    expect(
+      await db.orm.public.Category.where({ id: source }).first(),
+    ).toBeNull();
+    expect(await db.orm.public.Category.where({ id: target }).first()).toEqual(
       beforeTarget,
     );
-    expect(await db.note.findUniqueOrThrow({ where: { id: noteId } })).toEqual({
+    expect(
+      await db.orm.public.Note.where({ id: noteId }).firstOrThrow(),
+    ).toEqual({
       ...beforeNote,
       categoryId: target,
       updatedAt: new Date(version.getTime() + 1),
     });
     expect(
-      await db.chat.findUniqueOrThrow({
-        where: { id: chatId },
-        include: { messages: { orderBy: { id: "asc" } } },
-      }),
+      await db.orm.public.Chat.where({ id: chatId })
+        .include("messages", (relation) =>
+          relation.orderBy((row) => row.id.asc()),
+        )
+        .firstOrThrow(),
     ).toEqual({
       ...beforeChat,
       categoryId: target,
       updatedAt: new Date(version.getTime() + 1),
     });
     expect(
-      await db.note.findMany({
-        where: { id: { not: noteId } },
-        orderBy: { id: "asc" },
-      }),
+      await db.orm.public.Note.where((row) => row.id.neq(noteId))
+        .orderBy((row) => row.id.asc())
+        .all(),
     ).toEqual(untouched);
     await expect(
       updateOwnedNoteTitle(owner, {
@@ -238,13 +241,15 @@ describe("bulk category moves in PostgreSQL", () => {
       ),
     ).toBe(true);
     expect(
-      await db.chat.findUniqueOrThrow({ where: { id: chatId } }),
+      await db.orm.public.Chat.where({ id: chatId }).firstOrThrow(),
     ).toMatchObject({ categoryId: target, generationId: "attempt" });
   });
 
   it("deletes an empty source without changing the current Chat or existing content", async () => {
-    const empty = await db.category.create({
-      data: { userId: owner, name: "Empty", nameKey: "empty" },
+    const empty = await db.orm.public.Category.create({
+      userId: owner,
+      name: "Empty",
+      nameKey: "empty",
     });
 
     expect(
@@ -261,25 +266,25 @@ describe("bulk category moves in PostgreSQL", () => {
       currentChatMoved: false,
     });
     expect(
-      await db.category.findUnique({ where: { id: empty.id } }),
+      await db.orm.public.Category.where({ id: empty.id }).first(),
     ).toBeNull();
     expect(
-      await db.note.findUniqueOrThrow({ where: { id: noteId } }),
+      await db.orm.public.Note.where({ id: noteId }).firstOrThrow(),
     ).toMatchObject({ categoryId: source, updatedAt: version });
     expect(
-      await db.chat.findUniqueOrThrow({ where: { id: chatId } }),
+      await db.orm.public.Chat.where({ id: chatId }).firstOrThrow(),
     ).toMatchObject({ categoryId: source, updatedAt: version });
   });
 
   it("rolls back both moves if any assignment remains at deletion, preserving other owners", async () => {
-    const notes = await db.note.findMany({ orderBy: { id: "asc" } });
+    const notes = await db.orm.public.Note.orderBy((row) => row.id.asc()).all();
 
-    const chats = await db.chat.findMany({
-      include: { messages: true },
-      orderBy: { id: "asc" },
-    });
+    const chats = await db.orm.public.Chat.orderBy((row) => row.id.asc()).all();
 
-    const categories = await db.category.findMany({ orderBy: { id: "asc" } });
+    const categories = await db.orm.public.Category.orderBy((row) =>
+      row.id.asc(),
+    ).all();
+
     // The move fixture intentionally includes another owner's Note linked to the source.
     await expect(
       mergeOwnedCategories(
@@ -288,23 +293,28 @@ describe("bulk category moves in PostgreSQL", () => {
         chatId,
       ),
     ).rejects.toMatchObject({ statusCode: 409 });
-    expect(await db.note.findMany({ orderBy: { id: "asc" } })).toEqual(notes);
     expect(
-      await db.chat.findMany({
-        include: { messages: true },
-        orderBy: { id: "asc" },
-      }),
+      await db.orm.public.Note.orderBy((row) => row.id.asc()).all(),
+    ).toEqual(notes);
+    expect(
+      await db.orm.public.Chat.orderBy((row) => row.id.asc()).all(),
     ).toEqual(chats);
-    expect(await db.category.findMany({ orderBy: { id: "asc" } })).toEqual(
-      categories,
-    );
+    expect(
+      await db.orm.public.Category.orderBy((row) => row.id.asc()).all(),
+    ).toEqual(categories);
   });
 
   it.each(["source", "target", "missing"])(
     "rejects merges with foreign or missing Categories (%s)",
     async (kind) => {
-      const notes = await db.note.findMany({ orderBy: { id: "asc" } });
-      const chats = await db.chat.findMany({ orderBy: { id: "asc" } });
+      const notes = await db.orm.public.Note.orderBy((row) =>
+        row.id.asc(),
+      ).all();
+
+      const chats = await db.orm.public.Chat.orderBy((row) =>
+        row.id.asc(),
+      ).all();
+
       await expect(
         mergeOwnedCategories(owner, {
           sourceCategoryId: kind === "source" ? foreign : source,
@@ -316,19 +326,35 @@ describe("bulk category moves in PostgreSQL", () => {
                 : target,
         }),
       ).rejects.toMatchObject({ statusCode: 404 });
-      expect(await db.note.findMany({ orderBy: { id: "asc" } })).toEqual(notes);
-      expect(await db.chat.findMany({ orderBy: { id: "asc" } })).toEqual(chats);
-      expect(await db.category.count({ where: { userId: owner } })).toBe(2);
+      expect(
+        await db.orm.public.Note.orderBy((row) => row.id.asc()).all(),
+      ).toEqual(notes);
+      expect(
+        await db.orm.public.Chat.orderBy((row) => row.id.asc()).all(),
+      ).toEqual(chats);
+      expect(
+        (
+          await db.orm.public.Category.where({ userId: owner }).aggregate(
+            (row) => ({ count: row.count() }),
+          )
+        ).count,
+      ).toBe(2);
     },
   );
 
   it("blocks new assignments to the source during a merge instead of silently uncategorizing them", async () => {
-    await db.note.deleteMany({ where: { userId: other, categoryId: source } });
+    await db.orm.public.Note.where({
+      userId: other,
+      categoryId: source,
+    }).deleteAndCount();
     const locked = Promise.withResolvers<undefined>();
     const release = Promise.withResolvers<undefined>();
 
-    const holding = db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Note" WHERE "id" = ${noteId} FOR UPDATE`;
+    const holding = db.transaction(async (tx) => {
+      await tx.orm.public.Note.where({ id: noteId })
+        .select("id")
+        .forUpdate()
+        .firstOrThrow();
       locked.resolve(undefined);
       await release.promise;
     });
@@ -346,29 +372,37 @@ describe("bulk category moves in PostgreSQL", () => {
     try {
       await vi.waitFor(
         async () => {
-          const [activity] = await db.$queryRaw<{ waiting: boolean }[]>`
+          const [activity] = await db.query(
+            db.raw.sql`
           SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name = ${applicationName}
             AND wait_event_type = 'Lock' AND query LIKE '%UPDATE "Note"%') AS waiting
-        `;
+        `
+              .returnsRow({ waiting: "pg/bool@1" })
+              .build(),
+          );
 
           expect(activity?.waiting).toBe(true);
         },
         { timeout: 2000, interval: 25 },
       );
-      inserting = db.note
-        .create({
-          data: { userId: owner, categoryId: source, title: "Concurrent Note" },
-        })
-        .then(
-          () => ({ created: true }),
-          (error: unknown) => error,
-        );
+      inserting = db.orm.public.Note.create({
+        userId: owner,
+        categoryId: source,
+        title: "Concurrent Note",
+      }).then(
+        () => ({ created: true }),
+        (error: unknown) => error,
+      );
       await vi.waitFor(
         async () => {
-          const [activity] = await db.$queryRaw<{ waiting: boolean }[]>`
+          const [activity] = await db.query(
+            db.raw.sql`
           SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name = ${applicationName}
             AND wait_event_type = 'Lock' AND query LIKE '%INSERT INTO%Note%') AS waiting
-        `;
+        `
+              .returnsRow({ waiting: "pg/bool@1" })
+              .build(),
+          );
 
           expect(activity?.waiting).toBe(true);
         },
@@ -385,24 +419,36 @@ describe("bulk category moves in PostgreSQL", () => {
       movedChatCount: 1,
       currentChatMoved: true,
     });
-    expect(await inserting).toMatchObject({ code: "P2003" });
-    expect(await db.note.count({ where: { title: "Concurrent Note" } })).toBe(
-      0,
-    );
-    expect(await db.category.findUnique({ where: { id: source } })).toBeNull();
+    expect(await inserting).toMatchObject({
+      sqlState: "23503",
+      constraint: "Note_categoryId_fkey",
+    });
+    expect(
+      (
+        await db.orm.public.Note.where({ title: "Concurrent Note" }).aggregate(
+          (row) => ({ count: row.count() }),
+        )
+      ).count,
+    ).toBe(0);
+    expect(
+      await db.orm.public.Category.where({ id: source }).first(),
+    ).toBeNull();
   });
 
   it("moves only owned Chats, preserving messages, generation state, Notes, and Categories", async () => {
-    const otherChat = await db.chat.create({
-      data: { userId: other, categoryId: source, title: "Other owner's Chat" },
+    const otherChat = await db.orm.public.Chat.create({
+      userId: other,
+      categoryId: source,
+      title: "Other owner's Chat",
     });
 
-    const before = await db.chat.findUniqueOrThrow({
-      where: { id: chatId },
-      include: { messages: { orderBy: { id: "asc" } } },
-    });
+    const before = await db.orm.public.Chat.where({ id: chatId })
+      .include("messages", (relation) =>
+        relation.orderBy((row) => row.id.asc()),
+      )
+      .firstOrThrow();
 
-    const notes = await db.note.findMany({ orderBy: { id: "asc" } });
+    const notes = await db.orm.public.Note.orderBy((row) => row.id.asc()).all();
     expect(
       await moveOwnedCategoryChats(
         owner,
@@ -416,20 +462,29 @@ describe("bulk category moves in PostgreSQL", () => {
       currentChatMoved: true,
     });
     expect(
-      await db.chat.findUniqueOrThrow({
-        where: { id: chatId },
-        include: { messages: { orderBy: { id: "asc" } } },
-      }),
+      await db.orm.public.Chat.where({ id: chatId })
+        .include("messages", (relation) =>
+          relation.orderBy((row) => row.id.asc()),
+        )
+        .firstOrThrow(),
     ).toEqual({
       ...before,
       categoryId: target,
       updatedAt: new Date(version.getTime() + 1),
     });
     expect(
-      await db.chat.findUniqueOrThrow({ where: { id: otherChat.id } }),
+      await db.orm.public.Chat.where({ id: otherChat.id }).firstOrThrow(),
     ).toMatchObject({ categoryId: source, title: "Other owner's Chat" });
-    expect(await db.note.findMany({ orderBy: { id: "asc" } })).toEqual(notes);
-    expect(await db.category.count({ where: { userId: owner } })).toBe(2);
+    expect(
+      await db.orm.public.Note.orderBy((row) => row.id.asc()).all(),
+    ).toEqual(notes);
+    expect(
+      (
+        await db.orm.public.Category.where({ userId: owner }).aggregate(
+          (row) => ({ count: row.count() }),
+        )
+      ).count,
+    ).toBe(2);
     await expect(
       updateOwnedChatTitle(owner, {
         id: chatId,
@@ -457,16 +512,18 @@ describe("bulk category moves in PostgreSQL", () => {
       ),
     ).toBe(true);
     expect(
-      await db.chat.findUniqueOrThrow({ where: { id: chatId } }),
+      await db.orm.public.Chat.where({ id: chatId }).firstOrThrow(),
     ).toMatchObject({ categoryId: target, generationId: "attempt" });
     expect(
-      await db.message.findUniqueOrThrow({ where: { id: reply.id } }),
+      await db.orm.public.Message.where({ id: reply.id }).firstOrThrow(),
     ).toMatchObject({ content: "Continued answer", status: "generating" });
   });
 
   it("handles Uncategorized Chats and identifies whether the current Chat actually moved", async () => {
-    const uncategorizedChat = await db.chat.create({
-      data: { userId: owner, title: "Uncategorized Chat", updatedAt: version },
+    const uncategorizedChat = await db.orm.public.Chat.create({
+      userId: owner,
+      title: "Uncategorized Chat",
+      updatedAt: version,
     });
 
     expect(
@@ -494,7 +551,9 @@ describe("bulk category moves in PostgreSQL", () => {
       currentChatMoved: true,
     });
     expect(
-      await db.chat.findUniqueOrThrow({ where: { id: uncategorizedChat.id } }),
+      await db.orm.public.Chat.where({
+        id: uncategorizedChat.id,
+      }).firstOrThrow(),
     ).toMatchObject({
       categoryId: target,
       updatedAt: new Date(version.getTime() + 1),
@@ -516,7 +575,10 @@ describe("bulk category moves in PostgreSQL", () => {
   it.each(["source", "target", "missing"])(
     "does not change Chats when a Category is foreign or missing: %s",
     async (kind) => {
-      const before = await db.chat.findMany({ orderBy: { id: "asc" } });
+      const before = await db.orm.public.Chat.orderBy((row) =>
+        row.id.asc(),
+      ).all();
+
       await expect(
         moveOwnedCategoryChats(
           owner,
@@ -532,9 +594,9 @@ describe("bulk category moves in PostgreSQL", () => {
           chatId,
         ),
       ).rejects.toMatchObject({ statusCode: 404 });
-      expect(await db.chat.findMany({ orderBy: { id: "asc" } })).toEqual(
-        before,
-      );
+      expect(
+        await db.orm.public.Chat.orderBy((row) => row.id.asc()).all(),
+      ).toEqual(before);
     },
   );
 
@@ -542,10 +604,9 @@ describe("bulk category moves in PostgreSQL", () => {
     const locked = Promise.withResolvers<undefined>();
     const release = Promise.withResolvers<undefined>();
 
-    const concurrentMove = db.$transaction(async (tx) => {
-      await tx.chat.update({
-        where: { id: chatId },
-        data: { categoryId: null },
+    const concurrentMove = db.transaction(async (tx) => {
+      await tx.orm.public.Chat.where({ id: chatId }).updateFirst({
+        categoryId: null,
       });
       locked.resolve(undefined);
       await release.promise;
@@ -562,12 +623,16 @@ describe("bulk category moves in PostgreSQL", () => {
     try {
       await vi.waitFor(
         async () => {
-          const [activity] = await db.$queryRaw<{ waiting: boolean }[]>`
+          const [activity] = await db.query(
+            db.raw.sql`
           SELECT EXISTS (
             SELECT 1 FROM pg_stat_activity WHERE application_name = ${applicationName}
               AND wait_event_type = 'Lock' AND query LIKE '%UPDATE "Chat"%'
           ) AS waiting
-        `;
+        `
+              .returnsRow({ waiting: "pg/bool@1" })
+              .build(),
+          );
 
           expect(activity?.waiting).toBe(true);
         },
@@ -584,7 +649,7 @@ describe("bulk category moves in PostgreSQL", () => {
       currentChatMoved: false,
     });
     expect(
-      await db.chat.findUniqueOrThrow({ where: { id: chatId } }),
+      await db.orm.public.Chat.where({ id: chatId }).firstOrThrow(),
     ).toMatchObject({ categoryId: null, generationId: "attempt" });
   });
 
@@ -599,19 +664,29 @@ describe("bulk category moves in PostgreSQL", () => {
       targetCategoryId: target,
       movedCount: 1,
     });
-    expect(await db.note.findUnique({ where: { id: noteId } })).toMatchObject({
+    expect(
+      await db.orm.public.Note.where({ id: noteId }).first(),
+    ).toMatchObject({
       title: "Original title",
       markdown: "# Original",
       categoryId: target,
       updatedAt: new Date(version.getTime() + 1),
     });
-    expect(await db.note.findMany({ where: { userId: other } })).toMatchObject([
+    expect(
+      await db.orm.public.Note.where({ userId: other }).all(),
+    ).toMatchObject([
       { categoryId: source, markdown: "Secret", updatedAt: version },
     ]);
-    expect(await db.chat.findMany({ where: { userId: owner } })).toMatchObject([
-      { categoryId: source, title: "Keep this Chat" },
-    ]);
-    expect(await db.category.count({ where: { userId: owner } })).toBe(2);
+    expect(
+      await db.orm.public.Chat.where({ userId: owner }).all(),
+    ).toMatchObject([{ categoryId: source, title: "Keep this Chat" }]);
+    expect(
+      (
+        await db.orm.public.Category.where({ userId: owner }).aggregate(
+          (row) => ({ count: row.count() }),
+        )
+      ).count,
+    ).toBe(2);
     await expect(
       updateOwnedNoteTitle(owner, {
         id: noteId,
@@ -639,7 +714,7 @@ describe("bulk category moves in PostgreSQL", () => {
       ).movedCount,
     ).toBe(2);
     expect(
-      await db.note.findUnique({ where: { id: uncategorized } }),
+      await db.orm.public.Note.where({ id: uncategorized }).first(),
     ).toMatchObject({
       categoryId: null,
       updatedAt: new Date(version.getTime() + 2),
@@ -649,7 +724,10 @@ describe("bulk category moves in PostgreSQL", () => {
   it.each(["source", "target", "missing"])(
     "does not change Notes when a Category is foreign or missing: %s",
     async (kind) => {
-      const before = await db.note.findMany({ orderBy: { id: "asc" } });
+      const before = await db.orm.public.Note.orderBy((row) =>
+        row.id.asc(),
+      ).all();
+
       await expect(
         moveOwnedCategoryNotes(owner, {
           sourceCategoryId: kind === "source" ? foreign : source,
@@ -661,15 +739,17 @@ describe("bulk category moves in PostgreSQL", () => {
                 : target,
         }),
       ).rejects.toMatchObject({ statusCode: 404 });
-      expect(await db.note.findMany({ orderBy: { id: "asc" } })).toEqual(
-        before,
-      );
+      expect(
+        await db.orm.public.Note.orderBy((row) => row.id.asc()).all(),
+      ).toEqual(before);
     },
   );
 
   it("returns zero without changing versions for an empty source", async () => {
-    const empty = await db.category.create({
-      data: { userId: owner, name: "Empty", nameKey: "empty" },
+    const empty = await db.orm.public.Category.create({
+      userId: owner,
+      name: "Empty",
+      nameKey: "empty",
     });
 
     expect(
@@ -680,7 +760,9 @@ describe("bulk category moves in PostgreSQL", () => {
         })
       ).movedCount,
     ).toBe(0);
-    expect(await db.note.findUnique({ where: { id: noteId } })).toMatchObject({
+    expect(
+      await db.orm.public.Note.where({ id: noteId }).first(),
+    ).toMatchObject({
       updatedAt: version,
       categoryId: source,
     });
@@ -690,10 +772,9 @@ describe("bulk category moves in PostgreSQL", () => {
     const locked = Promise.withResolvers<undefined>();
     const release = Promise.withResolvers<undefined>();
 
-    const concurrentMove = db.$transaction(async (tx) => {
-      await tx.note.update({
-        where: { id: noteId },
-        data: { categoryId: null },
+    const concurrentMove = db.transaction(async (tx) => {
+      await tx.orm.public.Note.where({ id: noteId }).updateFirst({
+        categoryId: null,
       });
       locked.resolve(undefined);
       await release.promise;
@@ -709,13 +790,17 @@ describe("bulk category moves in PostgreSQL", () => {
     try {
       await vi.waitFor(
         async () => {
-          const [activity] = await db.$queryRaw<{ waiting: boolean }[]>`
+          const [activity] = await db.query(
+            db.raw.sql`
           SELECT EXISTS (
             SELECT 1 FROM pg_stat_activity
             WHERE application_name = ${applicationName}
               AND wait_event_type = 'Lock' AND query LIKE '%UPDATE "Note"%'
           ) AS waiting
-        `;
+        `
+              .returnsRow({ waiting: "pg/bool@1" })
+              .build(),
+          );
 
           expect(activity?.waiting).toBe(true);
         },
@@ -728,7 +813,9 @@ describe("bulk category moves in PostgreSQL", () => {
     }
 
     expect((await bulkMove).movedCount).toBe(0);
-    expect(await db.note.findUnique({ where: { id: noteId } })).toMatchObject({
+    expect(
+      await db.orm.public.Note.where({ id: noteId }).first(),
+    ).toMatchObject({
       categoryId: null,
     });
   });

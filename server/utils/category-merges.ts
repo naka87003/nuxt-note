@@ -13,7 +13,7 @@ export async function mergeOwnedCategories(
 ) {
   const input = parseInput(mergeCategoriesInputSchema, body);
 
-  return getPrisma().$transaction(async (tx) => {
+  return getPrisma().transaction(async (tx) => {
     const { sourceCategoryId, targetCategoryId } = input;
     // Block new foreign-key assignments until the source has been removed.
     await lockOwnedCategories(
@@ -40,16 +40,15 @@ export async function mergeOwnedCategories(
       );
 
     // Never let ON DELETE SET NULL silently detach any remaining assignments.
-    const deleted = await tx.category.deleteMany({
-      where: {
-        id: sourceCategoryId,
-        userId,
-        notes: { none: {} },
-        chats: { none: {} },
-      },
-    });
+    const deleted = await tx.orm.public.Category.where({
+      id: sourceCategoryId,
+      userId,
+    })
+      .where((row) => row.notes.none())
+      .where((row) => row.chats.none())
+      .deleteAndCount();
 
-    if (!deleted.count) {
+    if (!deleted) {
       throw createError({
         statusCode: 409,
         statusMessage: "Category could not be emptied",

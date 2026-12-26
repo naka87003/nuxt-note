@@ -22,17 +22,13 @@ export default defineEventHandler(async (event) => {
 
   await recoverGeneration(userId, id);
 
-  const chat = await getPrisma().chat.findFirst({
-    where: { id, userId },
-    select: {
-      categoryId: true,
-      generationId: true,
-      messages: {
-        select: { role: true, content: true, status: true },
-        orderBy: messageOrder,
-      },
-    },
-  });
+  const chat = await getPrisma()
+    .orm.public.Chat.where({ id, userId })
+    .select("categoryId", "generationId")
+    .include("messages", (relation) =>
+      relation.select("role", "content", "status").orderBy(messageOrder),
+    )
+    .first();
 
   if (!chat) {
     throw createError({ statusCode: 404, statusMessage: "Chat not found" });

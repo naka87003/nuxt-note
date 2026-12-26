@@ -1,3 +1,4 @@
+import { mockPrisma } from "~~/tests/helpers/prisma-mock";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import create from "~~/server/api/categories/index.post";
 import list from "~~/server/api/categories/index.get";
@@ -26,7 +27,10 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("~~/server/utils/prisma", () => ({ getPrisma: () => mocks }));
+vi.mock("~~/server/utils/prisma", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~~/server/utils/prisma")>()),
+  getPrisma: () => mockPrisma(mocks),
+}));
 vi.mock("nuxt/server", () => ({
   createError: (details: object) => Object.assign(new Error(), details),
 }));
@@ -99,15 +103,15 @@ describe("shared categories", () => {
   it.each([create, rename])(
     "returns a recoverable conflict for duplicate names",
     async (handler) => {
-      mocks.category.create.mockRejectedValue({ code: "P2002" });
-      mocks.category.updateMany.mockRejectedValue({ code: "P2002" });
+      mocks.category.create.mockRejectedValue({ sqlState: "23505" });
+      mocks.category.updateMany.mockRejectedValue({ sqlState: "23505" });
       await expect(handler(event)).rejects.toMatchObject({ statusCode: 409 });
     },
   );
 
   it("uses the shared order and counts both workspaces only for the owner", async () => {
     mocks.category.findMany.mockResolvedValue([
-      { id: "empty", name: "Empty", _count: { notes: 0, chats: 0 } },
+      { id: "empty", name: "Empty", notes: 0, chats: 0 },
     ]);
     mocks.note.count.mockResolvedValueOnce(7).mockResolvedValueOnce(2);
     mocks.chat.count.mockResolvedValueOnce(4).mockResolvedValueOnce(1);
@@ -121,12 +125,8 @@ describe("shared categories", () => {
       select: {
         id: true,
         name: true,
-        _count: {
-          select: {
-            notes: { where: { userId: owner } },
-            chats: { where: { userId: owner } },
-          },
-        },
+        notes: { where: { userId: owner }, count: true },
+        chats: { where: { userId: owner }, count: true },
       },
     });
     expect(mocks.note.count).toHaveBeenCalledWith({

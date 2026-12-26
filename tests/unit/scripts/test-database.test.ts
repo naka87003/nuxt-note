@@ -1,12 +1,5 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  readTestMigrations,
-  startTestDatabase,
-} from "~~/scripts/lib/test-database.mjs";
+import { startTestDatabase } from "~~/scripts/lib/test-database.mjs";
 
 const { docker, writeError } = vi.hoisted(() => ({
   docker: vi.fn(),
@@ -29,21 +22,25 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-it("applies every migration in directory order and ignores metadata files", () => {
-  const directory = mkdtempSync(join(tmpdir(), "nuxt-note-migrations-"));
+it("runs Prisma migrations against the disposable database without advancing refs", async () => {
+  const database = await startTestDatabase({
+    name: "fixture",
+    database: "fixture_db",
+  });
 
   try {
-    for (const name of ["20260202_second", "20260101_first"]) {
-      mkdirSync(join(directory, name));
-      writeFileSync(join(directory, name, "migration.sql"), name);
-    }
-
-    writeFileSync(join(directory, "migration_lock.toml"), "metadata");
-    expect(readTestMigrations(pathToFileURL(`${directory}/`))).toBe(
-      "20260101_first\n20260202_second",
+    expect(docker).toHaveBeenCalledWith(
+      "pnpm",
+      ["exec", "prisma", "db", "migrate", "--no-advance-ref"],
+      expect.objectContaining({
+        env: expect.objectContaining({
+          DATABASE_URL: database.url,
+          DIRECT_URL: database.url,
+        }),
+      }),
     );
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    database.stop();
   }
 });
 
@@ -88,7 +85,7 @@ it("cleans up a partially created container if startup fails", async () => {
 
 it("removes its container when applying migrations fails", async () => {
   docker.mockImplementation((_command, args) => {
-    if (args.includes("psql")) throw new Error("Migration failed");
+    if (args.includes("migrate")) throw new Error("Migration failed");
 
     return "";
   });

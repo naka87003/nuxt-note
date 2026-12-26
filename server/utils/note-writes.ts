@@ -1,8 +1,8 @@
-import type { Prisma } from "~~/generated/prisma/client";
 import { normalizeNoteContent, normalizeNoteTitle } from "./notes";
 import { ownedCategory, lockOwnedCategories } from "./categories";
-import { getPrisma } from "./prisma";
+import { getPrisma, type DatabaseTransaction } from "./prisma";
 import { createError } from "nuxt/server";
+import { param } from "@prisma/orm-family-sql/relational-core/expression";
 import {
   createNoteInputSchema,
   updateNoteInputSchema,
@@ -13,20 +13,20 @@ import {
 } from "./input-schemas";
 import { parseInput } from "./parse-input";
 
-const savedNoteMetadataSelect = {
-  id: true,
-  title: true,
-  categoryId: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
+const savedNoteMetadataSelect = [
+  "id",
+  "title",
+  "categoryId",
+  "createdAt",
+  "updatedAt",
+] as const;
 
-const savedNoteSelect = { ...savedNoteMetadataSelect, markdown: true } as const;
+const savedNoteSelect = [...savedNoteMetadataSelect, "markdown"] as const;
 
 export async function moveOwnedCategoryNotes(userId: string, body: unknown) {
   const input = parseInput(moveCategoryInputSchema, body);
 
-  return getPrisma().$transaction(async (tx) => {
+  return getPrisma().transaction(async (tx) => {
     await lockOwnedCategories(tx, userId, [
       input.sourceCategoryId,
       input.targetCategoryId,
@@ -45,31 +45,35 @@ export async function moveOwnedCategoryNotes(userId: string, body: unknown) {
 
 // Shared by standalone moves and Category merges within their transaction.
 export async function moveCategoryNotes(
-  tx: Prisma.TransactionClient,
+  tx: DatabaseTransaction,
   userId: string,
   sourceCategoryId: string | null,
   targetCategoryId: string | null,
 ) {
   // One atomic update; advance every version even within the same millisecond.
-  const movedCount = await tx.$executeRaw`
+  const { affectedRows } = await tx.execute(
+    tx.raw.sql`
     UPDATE "Note"
-    SET "categoryId" = ${targetCategoryId}::text,
+    SET "categoryId" = ${param(targetCategoryId, { codecId: "pg/text@1" })}::text,
         "updatedAt" = GREATEST(
           clock_timestamp() AT TIME ZONE 'UTC',
           "updatedAt" + INTERVAL '1 millisecond'
         )
     WHERE "userId" = ${userId}
-      AND "categoryId" IS NOT DISTINCT FROM ${sourceCategoryId}::text
-  `;
+      AND "categoryId" IS NOT DISTINCT FROM ${param(sourceCategoryId, { codecId: "pg/text@1" })}::text
+  `
+      .affectedCount()
+      .build(),
+  );
 
-  return movedCount;
+  return affectedRows;
 }
 
 async function throwNoteWriteError(userId: string, id: string): Promise<never> {
-  const note = await getPrisma().note.findFirst({
-    where: { id, userId },
-    select: { id: true },
-  });
+  const note = await getPrisma()
+    .orm.public.Note.where({ id, userId })
+    .select("id")
+    .first();
 
   if (!note) {
     throw createError({ statusCode: 404, statusMessage: "Note not found" });
@@ -82,11 +86,13 @@ export async function deleteOwnedNote(userId: string, body: unknown) {
   const input = parseInput(deleteNoteInputSchema, body);
   const db = getPrisma();
 
-  const deleted = await db.note.deleteMany({
-    where: { id: input.id, userId, updatedAt: new Date(input.updatedAt) },
-  });
+  const deleted = await db.orm.public.Note.where({
+    id: input.id,
+    userId,
+    updatedAt: new Date(input.updatedAt),
+  }).deleteAndCount();
 
-  if (deleted.count) return { id: input.id, deleted: true };
+  if (deleted) return { id: input.id, deleted: true };
 
   return throwNoteWriteError(userId, input.id);
 }
@@ -100,7 +106,7 @@ export async function updateOwnedNote(userId: string, body: unknown) {
       ? undefined
       : await ownedCategory(userId, input.categoryId);
 
-  return updateNoteVersion(
+  const note = await updateNoteVersion(
     userId,
     input,
     {
@@ -109,6 +115,8 @@ export async function updateOwnedNote(userId: string, body: unknown) {
     },
     savedNoteSelect,
   );
+
+  return { ...note, title: String(note.title) };
 }
 
 export async function updateOwnedNoteCategory(userId: string, body: unknown) {
@@ -136,7 +144,9 @@ export async function updateOwnedNoteTitle(userId: string, body: unknown) {
   );
 }
 
-async function updateNoteVersion<S extends Prisma.NoteSelect>(
+async function updateNoteVersion<
+  S extends typeof savedNoteMetadataSelect | typeof savedNoteSelect,
+>(
   userId: string,
   input: { id: string; updatedAt: string },
   data: { title?: string; markdown?: string; categoryId?: string | null },
@@ -145,30 +155,23 @@ async function updateNoteVersion<S extends Prisma.NoteSelect>(
   const db = getPrisma();
   const expectedUpdatedAt = new Date(input.updatedAt);
 
-  try {
-    return await db.note.update({
-      where: { id: input.id, userId, updatedAt: expectedUpdatedAt },
-      data: {
-        ...data,
-        // Advance even if two requests arrive within the same millisecond.
-        updatedAt: new Date(
-          Math.max(Date.now(), expectedUpdatedAt.getTime() + 1),
-        ),
-      },
-      select,
+  const note = await db.orm.public.Note.where({
+    id: input.id,
+    userId,
+    updatedAt: expectedUpdatedAt,
+  })
+    .select(...select)
+    .updateFirst({
+      ...data,
+      // Advance even if two requests arrive within the same millisecond.
+      updatedAt: new Date(
+        Math.max(Date.now(), expectedUpdatedAt.getTime() + 1),
+      ),
     });
-  } catch (error) {
-    if (
-      !error ||
-      typeof error !== "object" ||
-      !("code" in error) ||
-      error.code !== "P2025"
-    ) {
-      throw error;
-    }
 
-    return throwNoteWriteError(userId, input.id);
-  }
+  if (!note) return throwNoteWriteError(userId, input.id);
+
+  return note;
 }
 
 export async function createOwnedNote(userId: string, body: unknown) {
@@ -176,8 +179,9 @@ export async function createOwnedNote(userId: string, body: unknown) {
   const content = normalizeNoteContent(input);
   const categoryId = await ownedCategory(userId, input.categoryId);
 
-  return getPrisma().note.create({
-    data: { ...content, userId, categoryId },
-    select: savedNoteSelect,
-  });
+  const note = await getPrisma()
+    .orm.public.Note.select(...savedNoteSelect)
+    .create({ ...content, userId, categoryId });
+
+  return { ...note, title: String(note.title) };
 }

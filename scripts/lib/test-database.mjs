@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, writeSync } from "node:fs";
+import { writeSync } from "node:fs";
+import { devNull } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { inspect } from "node:util";
 
@@ -12,30 +13,8 @@ const docker = (args, options = {}) =>
     ...options,
   });
 
-export function readTestMigrations(
-  directory = new URL("prisma/migrations/", root),
-) {
-  const names = readdirSync(directory, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
-
-  if (!names.length) throw new Error("No test database migrations found");
-
-  return names
-    .map((name) =>
-      readFileSync(new URL(`${name}/migration.sql`, directory), "utf8"),
-    )
-    .join("\n");
-}
-
 // These databases are always disposable. Never load application credentials.
-export async function startTestDatabase({
-  name,
-  database,
-  publish = true,
-  onStop = () => {},
-}) {
+export async function startTestDatabase({ name, database, onStop = () => {} }) {
   let attempted = false;
   let started = false;
   let stopped = false;
@@ -122,7 +101,8 @@ export async function startTestDatabase({
       "--detach",
       "--name",
       name,
-      ...(publish ? ["--publish", "127.0.0.1::5432"] : ["--network", "none"]),
+      "--publish",
+      "127.0.0.1::5432",
       "--env",
       "POSTGRES_HOST_AUTH_METHOD=trust",
       "--env",
@@ -146,16 +126,27 @@ export async function startTestDatabase({
     }
 
     if (!ready) throw new Error("Disposable PostgreSQL did not become ready");
-    executeSql(readTestMigrations());
-
-    const port = publish
-      ? docker(["port", name, "5432/tcp"]).trim().split(":").at(-1)
-      : undefined;
+    const port = docker(["port", name, "5432/tcp"]).trim().split(":").at(-1);
+    const url = `postgresql://postgres@127.0.0.1:${port}/${database}`;
+    execFileSync(
+      "pnpm",
+      ["exec", "prisma", "db", "migrate", "--no-advance-ref"],
+      {
+        cwd: root,
+        env: {
+          ...process.env,
+          DATABASE_URL: url,
+          DIRECT_URL: url,
+          DOTENV_CONFIG_PATH: devNull,
+          DO_NOT_TRACK: "1",
+        },
+        stdio: "inherit",
+        timeout: 120_000,
+      },
+    );
 
     return {
-      url: publish
-        ? `postgresql://postgres@127.0.0.1:${port}/${database}`
-        : undefined,
+      url,
       executeSql,
       stop,
     };

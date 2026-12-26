@@ -143,4 +143,4 @@ Use desktop, medium, and mobile compositions rather than shrinking the complete 
 - Return 404 without exposing content when a resource belongs to another user.
 - Never expose GitHub tokens or database credentials to the client. Access Supabase only as PostgreSQL from the server.
 - Enable RLS in the initial migration to prevent anonymous access if tables are exposed through the Supabase Data API. The app's GitHub session is separate from Supabase Auth, so application-level ownership checks are also required.
-- The [Prisma schema](../prisma/schema.prisma) defines shared users, categories, notes, chats, messages, and agent tokens. Apply RLS to all application tables; follow the [database initialization guide](development.md#database-initialization) for migrations without resetting production data.
+- The [Prisma contract](../prisma/contract.prisma) defines shared users, categories, notes, chats, messages, and agent tokens. It enables RLS on all application tables. Follow the [database initialization guide](development.md#database-initialization) for migrations.

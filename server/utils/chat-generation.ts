@@ -1,6 +1,5 @@
 import { createError } from "nuxt/server";
-import type { Prisma } from "~~/generated/prisma/client";
-import { getPrisma } from "./prisma";
+import { getPrisma, type DatabaseTransaction } from "./prisma";
 import { messageInputSchema } from "./input-schemas";
 import { parseInput } from "./parse-input";
 import type { ChatStatus } from "#shared/types/chat";
@@ -8,18 +7,18 @@ import type { ChatStatus } from "#shared/types/chat";
 export const GENERATION_TIMEOUT = 120_000;
 
 export const messageOrder = [
-  { createdAt: "asc" as const },
-  { id: "asc" as const },
-];
+  <T>(row: { createdAt: { asc: () => T } }) => row.createdAt.asc(),
+  <T>(row: { id: { asc: () => T } }) => row.id.asc(),
+] as const;
 
-export const messageSelection = {
-  id: true,
-  role: true,
-  content: true,
-  status: true,
-  replyToId: true,
-  createdAt: true,
-} as const;
+export const messageSelection = [
+  "id",
+  "role",
+  "content",
+  "status",
+  "replyToId",
+  "createdAt",
+] as const;
 
 export function messageInput(body: unknown) {
   const input = parseInput(messageInputSchema, body);
@@ -28,7 +27,7 @@ export function messageInput(body: unknown) {
 }
 
 export async function requireChat(userId: string, id: string) {
-  const chat = await getPrisma().chat.findFirst({ where: { id, userId } });
+  const chat = await getPrisma().orm.public.Chat.where({ id, userId }).first();
 
   if (!chat) {
     throw createError({ statusCode: 404, statusMessage: "Chat not found" });
@@ -39,16 +38,17 @@ export async function requireChat(userId: string, id: string) {
 
 // A database row lock serializes sends/generation across tabs and server processes.
 export async function lockIdleChat(
-  tx: Prisma.TransactionClient,
+  tx: DatabaseTransaction,
   userId: string,
   id: string,
 ) {
-  const result = await tx.chat.updateMany({
-    where: { id, userId, generationId: null },
-    data: { updatedAt: new Date() },
-  });
+  const result = await tx.orm.public.Chat.where({
+    id,
+    userId,
+    generationId: null,
+  }).updateAndCount({ updatedAt: new Date() });
 
-  if (!result.count) {
+  if (!result) {
     throw createError({
       statusCode: 409,
       statusMessage: "A response is already being generated",
@@ -57,24 +57,19 @@ export async function lockIdleChat(
 }
 
 export async function recoverGeneration(userId: string, id: string) {
-  await getPrisma().$transaction(async (tx) => {
-    const expired = await tx.chat.updateMany({
-      where: {
-        id,
-        userId,
-        generationId: { not: null },
-        generationStartedAt: {
-          lt: new Date(Date.now() - GENERATION_TIMEOUT - 30_000),
-        },
-      },
-      data: { generationId: null, generationStartedAt: null },
-    });
+  await getPrisma().transaction(async (tx) => {
+    const cutoff = new Date(Date.now() - GENERATION_TIMEOUT - 30_000);
 
-    if (expired.count) {
-      await tx.message.updateMany({
-        where: { chatId: id, status: "generating" },
-        data: { status: "failed" },
-      });
+    const expired = await tx.orm.public.Chat.where({ id, userId })
+      .where((row) => row.generationId.isNotNull())
+      .where((row) => row.generationStartedAt.lt(cutoff))
+      .updateAndCount({ generationId: null, generationStartedAt: null });
+
+    if (expired) {
+      await tx.orm.public.Message.where({
+        chatId: id,
+        status: "generating",
+      }).updateAndCount({ status: "failed" });
     }
   });
 }
@@ -88,20 +83,21 @@ export async function saveGeneration(
   content: string,
   status: ChatStatus,
 ) {
-  return getPrisma().$transaction(async (tx) => {
-    const updated = await tx.chat.updateMany({
-      where: { id: chatId, userId, generationId: attemptId },
-      data:
-        status === "generating"
-          ? { updatedAt: new Date() }
-          : { generationId: null, generationStartedAt: null },
-    });
+  return getPrisma().transaction(async (tx) => {
+    const updated = await tx.orm.public.Chat.where({
+      id: chatId,
+      userId,
+      generationId: attemptId,
+    }).updateAndCount(
+      status === "generating"
+        ? { updatedAt: new Date() }
+        : { generationId: null, generationStartedAt: null },
+    );
 
-    if (!updated.count) return false;
-    await tx.message.updateMany({
-      where: { id: messageId, chatId },
-      data: { content, status },
-    });
+    if (!updated) return false;
+    await tx.orm.public.Message.where({ id: messageId, chatId }).updateAndCount(
+      { content, status },
+    );
 
     return true;
   });

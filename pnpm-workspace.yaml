@@ -1,8 +1,9 @@
 allowBuilds:
-  "@prisma/engines": true
   esbuild: true
-  prisma: true
   vue-demi: true
 permissions:
+  "@prisma/orm-postgres":
+    skills:
+      - prisma-8
   ai:
     skills: true

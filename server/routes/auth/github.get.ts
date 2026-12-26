@@ -10,8 +10,8 @@ export default defineOAuthGitHubEventHandler({
       avatarUrl: user.avatar_url,
     };
 
-    const account = await getPrisma().user.upsert({
-      where: { githubId: String(user.id) },
+    const account = await getPrisma().orm.public.User.upsert({
+      conflictOn: ["githubId"],
       create: { githubId: String(user.id), ...data },
       update: data,
     });

@@ -12,11 +12,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: "Token not found" });
   }
 
-  const result = await getPrisma().agentToken.deleteMany({
-    where: { id, userId },
-  });
+  const result = await getPrisma()
+    .orm.public.AgentToken.where({ id, userId })
+    .deleteAndCount();
 
-  if (!result.count) {
+  if (!result) {
     throw createError({ statusCode: 404, statusMessage: "Token not found" });
   }
 

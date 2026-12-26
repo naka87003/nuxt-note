@@ -1,3 +1,4 @@
+import { mockPrisma } from "~~/tests/helpers/prisma-mock";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import chats from "~~/server/api/chats/index.get";
 import readChat from "~~/server/api/chats/[id].get";
@@ -30,7 +31,10 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock("~~/server/utils/prisma", () => ({ getPrisma: () => mocks }));
+vi.mock("~~/server/utils/prisma", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~~/server/utils/prisma")>()),
+  getPrisma: () => mockPrisma(mocks),
+}));
 vi.mock("nuxt/server", () => ({
   createError: (details: object) => Object.assign(new Error(), details),
 }));
@@ -53,7 +57,7 @@ beforeEach(() => {
   mocks.query.mockReturnValue({});
   mocks.chat.findMany.mockResolvedValue([]);
   mocks.param.mockReturnValue("item");
-  mocks.chat.updateMany.mockResolvedValue({ count: 1 });
+  mocks.chat.updateMany.mockResolvedValue({ count: 0 });
   mocks.chat.update.mockResolvedValue({ id: "item", categoryId: null });
   mocks.chat.deleteMany.mockResolvedValue({ count: 1 });
 });

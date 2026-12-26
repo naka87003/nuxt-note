@@ -9,9 +9,9 @@ export default defineEventHandler(async (event) => {
   privateAgentResponse(event);
   const userId = await getAuthenticatedUserId(event);
 
-  return getPrisma().agentToken.findMany({
-    where: { userId },
-    select: agentTokenSelect,
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-  });
+  return getPrisma()
+    .orm.public.AgentToken.where({ userId })
+    .select(...agentTokenSelect)
+    .orderBy([(row) => row.createdAt.desc(), (row) => row.id.asc()])
+    .all();
 });

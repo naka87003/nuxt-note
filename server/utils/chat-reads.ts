@@ -1,4 +1,5 @@
 import { createError } from "nuxt/server";
+import { or } from "@prisma/orm-postgres/orm-client";
 import { getPrisma } from "./prisma";
 import { contentQuery } from "./content-query";
 import { contentPreview } from "#shared/utils/content-preview";
@@ -15,24 +16,35 @@ export async function searchOwnedChats(
 ) {
   const { limit, offset } = query;
 
-  const chats = await getPrisma().chat.findMany({
-    where: { userId, ...contentQuery(query, "messages") },
-    select: {
-      id: true,
-      title: true,
-      categoryId: true,
-      updatedAt: true,
-      messages: {
-        where: { role: "user" },
-        orderBy: messageOrder,
-        take: 1,
-        select: { content: true },
-      },
-    },
-    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
-    take: limit + 1,
-    skip: offset,
+  const { categoryId, pattern } = contentQuery(query);
+
+  const owned = getPrisma().orm.public.Chat.where({
+    userId,
+    ...(categoryId === undefined ? {} : { categoryId }),
   });
+
+  const matches = pattern
+    ? owned.where((row) =>
+        or(
+          row.title.ilike(pattern),
+          row.messages.some((message) => message.content.ilike(pattern)),
+        ),
+      )
+    : owned;
+
+  const chats = await matches
+    .select("id", "title", "categoryId", "updatedAt")
+    .include("messages", (relation) =>
+      relation
+        .where({ role: "user" })
+        .select("content")
+        .orderBy(messageOrder)
+        .limit(1),
+    )
+    .orderBy([(row) => row.updatedAt.desc(), (row) => row.id.asc()])
+    .limit(limit + 1)
+    .offset(offset)
+    .all();
 
   return {
     chats: await Promise.all(
@@ -45,6 +57,10 @@ export async function searchOwnedChats(
   };
 }
 
+function parseMessageStatus<T extends { status: string }>(message: T) {
+  return { ...message, status: chatStatusSchema.parse(message.status) };
+}
+
 // Tool reads must not recover or otherwise mutate generation state.
 export async function readOwnedChatPage(
   userId: string,
@@ -52,21 +68,17 @@ export async function readOwnedChatPage(
 ) {
   const { id, limit, offset } = input;
 
-  const chat = await getPrisma().chat.findFirst({
-    where: { id, userId },
-    select: {
-      id: true,
-      title: true,
-      categoryId: true,
-      updatedAt: true,
-      messages: {
-        select: messageSelection,
-        orderBy: messageOrder,
-        take: limit + 1,
-        skip: offset,
-      },
-    },
-  });
+  const chat = await getPrisma()
+    .orm.public.Chat.where({ id, userId })
+    .select("id", "title", "categoryId", "updatedAt")
+    .include("messages", (relation) =>
+      relation
+        .select(...messageSelection)
+        .orderBy(messageOrder)
+        .limit(limit + 1)
+        .offset(offset),
+    )
+    .first();
 
   if (!chat) {
     throw createError({ statusCode: 404, statusMessage: "Chat not found" });
@@ -74,10 +86,7 @@ export async function readOwnedChatPage(
 
   return {
     ...chat,
-    messages: chat.messages.slice(0, limit).map((message) => ({
-      ...message,
-      status: chatStatusSchema.parse(message.status),
-    })),
+    messages: chat.messages.slice(0, limit).map(parseMessageStatus),
     nextOffset: chat.messages.length > limit ? offset + limit : null,
   };
 }
@@ -89,20 +98,13 @@ export async function readOwnedChat(userId: string, id: string | undefined) {
 
   await recoverGeneration(userId, id);
 
-  const chat = await getPrisma().chat.findFirst({
-    where: { id, userId },
-    select: {
-      id: true,
-      title: true,
-      categoryId: true,
-      updatedAt: true,
-      generationId: true,
-      messages: {
-        select: messageSelection,
-        orderBy: messageOrder,
-      },
-    },
-  });
+  const chat = await getPrisma()
+    .orm.public.Chat.where({ id, userId })
+    .select("id", "title", "categoryId", "updatedAt", "generationId")
+    .include("messages", (relation) =>
+      relation.select(...messageSelection).orderBy(messageOrder),
+    )
+    .first();
 
   if (!chat) {
     throw createError({ statusCode: 404, statusMessage: "Chat not found" });
@@ -110,9 +112,6 @@ export async function readOwnedChat(userId: string, id: string | undefined) {
 
   return {
     ...chat,
-    messages: chat.messages.map((message) => ({
-      ...message,
-      status: chatStatusSchema.parse(message.status),
-    })),
+    messages: chat.messages.map(parseMessageStatus),
   };
 }

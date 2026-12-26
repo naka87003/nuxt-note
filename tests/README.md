@@ -82,9 +82,9 @@ The suite checks Note and Chat category moves and merges, including concurrent
 reassignment, stale writes, and preservation of active Chat generation.
 
 The command starts a disposable `postgres:17-alpine` container (downloading the
-image on first use), binds PostgreSQL to an available loopback port, applies all
-SQL migrations in order, and runs the integration suite. It removes the container
-and its volumes on completion, failure, Ctrl+C (`SIGINT`), or `SIGTERM`. The test
+image on first use), binds PostgreSQL to an available loopback port, applies the
+committed Prisma 8 migrations, and runs the integration suite. It removes the
+container and its volumes on completion, failure, Ctrl+C (`SIGINT`), or `SIGTERM`. The test
 runner is also terminated on interruption. Docker being unavailable is an error,
 not a skipped test.
 
@@ -105,13 +105,13 @@ check; it does not access a real database and is not part of `pnpm test`.
 
 | Command          | Prerequisites           | Scope                                                                            |
 | ---------------- | ----------------------- | -------------------------------------------------------------------------------- |
-| `pnpm test:db`   | Docker                  | Applies the migration and runs `database/` SQL fixtures/assertions               |
+| `pnpm test:db`   | Docker                  | Applies migrations and runs the `database/` SQL fixtures and assertions          |
 | `pnpm test:chat` | Docker and `pnpm build` | Exercises the built HTTP server with temporary PostgreSQL and a mock AI provider |
 
 The disposable DB scripts (`test:integration`, `test:db`, and `test:chat`)
-use `scripts/lib/test-database.mjs` to apply every committed SQL
-migration in directory order before adding their fixtures. The same helper
-removes containers and volumes on completion, failure, `SIGINT`, and `SIGTERM`.
+use `scripts/lib/test-database.mjs` to apply the committed Prisma migrations
+before adding their fixtures. The same helper removes containers and volumes
+on completion, failure, `SIGINT`, and `SIGTERM`.
 Child app and runner processes are cleaned up as well.
 Force-killing the process (`SIGKILL`) cannot run cleanup handlers.
 

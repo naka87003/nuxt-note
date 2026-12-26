@@ -38,7 +38,7 @@ const fields = [
   {
     name: "search",
     limit: 50,
-    validate: (text: string) => contentQuery({ q: text }, "markdown"),
+    validate: (text: string) => contentQuery({ q: text }),
   },
   {
     name: "message",
@@ -140,7 +140,7 @@ describe("input validation compatibility", () => {
   it.each([{ q: ["search"] }, { category: ["all"] }, { q: null }])(
     "rejects non-string filters: %j",
     (query) => {
-      expect(() => contentQuery(query, "markdown")).toThrow(
+      expect(() => contentQuery(query)).toThrow(
         expect.objectContaining({
           statusCode: 400,
           statusMessage: "Invalid filter or search",

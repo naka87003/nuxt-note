@@ -1,0 +1,103 @@
+// use prisma-8
+namespace public {
+  model User {
+    id          String                       @id(map: "User_pkey") @onCreate(uuid())
+    githubId    String
+    githubLogin String
+    name        String
+    avatarUrl   String?
+    createdAt   DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt   DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    agentTokens AgentToken[]
+    categories  Category[]
+    chats       Chat[]
+    notes       Note[]
+
+    @@index([githubId], map: "User_githubId_key", unique: true)
+    @@rls
+  }
+
+  model AgentToken {
+    id        String                               @id(map: "AgentToken_pkey") @onCreate(uuid())
+    name      String(storage: varchar, length: 50)
+    tokenHash String(storage: varchar, length: 64)
+    userId    String
+    createdAt DateTime(storage: timestamp)         @default(now()) @onCreate(now())
+    user      User                                 @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "AgentToken_userId_fkey", index: "AgentToken_userId_createdAt_idx")
+
+    @@index([tokenHash], map: "AgentToken_tokenHash_key", unique: true)
+    @@index([userId, createdAt], map: "AgentToken_userId_createdAt_idx")
+    @@rls
+  }
+
+  model Category {
+    id        String                                @id(map: "Category_pkey") @onCreate(uuid())
+    name      String(storage: varchar, length: 100)
+    nameKey   String(storage: varchar, length: 100)
+    userId    String
+    createdAt DateTime(storage: timestamp)          @default(now()) @onCreate(now())
+    updatedAt DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now())
+    chats     Chat[]
+    notes     Note[]
+    user      User                                  @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "Category_userId_fkey", index: "Category_userId_nameKey_key")
+
+    @@index([userId, nameKey], map: "Category_userId_nameKey_key", unique: true)
+    @@rls
+  }
+
+  model Chat {
+    id                  String                        @id(map: "Chat_pkey") @onCreate(uuid())
+    title               String?
+    userId              String
+    categoryId          String?
+    generationId        String?
+    generationStartedAt DateTime(storage: timestamp)?
+    createdAt           DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    updatedAt           DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now())
+    messages            Message[]
+    category            Category?                     @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Chat_categoryId_fkey", index: false)
+    user                User                          @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "Chat_userId_fkey", index: "Chat_userId_categoryId_updatedAt_id_idx")
+
+    @@index([userId, categoryId, updatedAt, id], map: "Chat_userId_categoryId_updatedAt_id_idx")
+    @@index([userId, updatedAt, id], map: "Chat_userId_updatedAt_id_idx")
+    @@rls
+  }
+
+  model Message {
+    id        String                       @id(map: "Message_pkey") @onCreate(uuid())
+    content   String
+    status    String                       @default("completed")
+    replyToId String?
+    role      pg.enum(MessageRole)
+    chatId    String
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    chat      Chat                         @relation(fields: [chatId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "Message_chatId_fkey", index: "Message_chatId_idx")
+
+    @@index([chatId], map: "Message_chatId_idx")
+    @@index([replyToId], map: "Message_replyToId_key", unique: true)
+    @@check(expression: sql`(status = ANY (ARRAY['completed'::text, 'generating'::text, 'stopped'::text, 'failed'::text]))`, map: "Message_status_check")
+    @@rls
+  }
+
+  model Note {
+    id         String                                @id(map: "Note_pkey") @onCreate(uuid())
+    title      String(storage: varchar, length: 200)
+    markdown   String                                @default("")
+    userId     String
+    categoryId String?
+    createdAt  DateTime(storage: timestamp)          @default(now()) @onCreate(now())
+    updatedAt  DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now())
+    category   Category?                             @relation(fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Note_categoryId_fkey", index: false)
+    user       User                                  @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "Note_userId_fkey", index: "Note_userId_categoryId_updatedAt_id_idx")
+
+    @@index([userId, categoryId, updatedAt, id], map: "Note_userId_categoryId_updatedAt_id_idx")
+    @@index([userId, updatedAt, id], map: "Note_userId_updatedAt_id_idx")
+    @@rls
+  }
+
+  native_enum MessageRole {
+    user = "user"
+    assistant = "assistant"
+  }
+}

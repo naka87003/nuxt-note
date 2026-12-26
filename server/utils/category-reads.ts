@@ -1,20 +1,18 @@
 import { createError } from "nuxt/server";
 import { getPrisma } from "./prisma";
 
+function ownedCategoriesWithCounts(userId: string) {
+  return getPrisma()
+    .orm.public.Category.where({ userId })
+    .select("id", "name")
+    .include("notes", (notes) => notes.where({ userId }).count())
+    .include("chats", (chats) => chats.where({ userId }).count());
+}
+
 export async function readOwnedCategory(userId: string, id: string) {
-  const category = await getPrisma().category.findFirst({
-    where: { id, userId },
-    select: {
-      id: true,
-      name: true,
-      _count: {
-        select: {
-          notes: { where: { userId } },
-          chats: { where: { userId } },
-        },
-      },
-    },
-  });
+  const category = await ownedCategoriesWithCounts(userId)
+    .where({ id })
+    .first();
 
   if (!category) {
     throw createError({ statusCode: 404, statusMessage: "Category not found" });
@@ -22,50 +20,52 @@ export async function readOwnedCategory(userId: string, id: string) {
 
   return {
     id: category.id,
-    name: category.name,
-    noteCount: category._count.notes,
-    chatCount: category._count.chats,
+    name: String(category.name),
+    noteCount: category.notes,
+    chatCount: category.chats,
   };
 }
 
 export async function listOwnedCategories(userId: string) {
-  const categories = await getPrisma().category.findMany({
-    where: { userId },
-    orderBy: [{ nameKey: "asc" }, { id: "asc" }],
-    select: { id: true, name: true },
-  });
+  const categories = await getPrisma()
+    .orm.public.Category.where({ userId })
+    .select("id", "name")
+    .orderBy([(row) => row.nameKey.asc(), (row) => row.id.asc()])
+    .all();
 
-  return { categories };
+  return {
+    categories: categories.map(({ id, name }) => ({ id, name: String(name) })),
+  };
 }
 
 export async function listOwnedCategoriesWithCounts(userId: string) {
-  const db = getPrisma();
+  const { Note, Chat } = getPrisma().orm.public;
 
-  const [items, notes, chats, uncategorizedNotes, uncategorizedChats] =
+  const [categories, notes, chats, uncategorizedNotes, uncategorizedChats] =
     await Promise.all([
-      db.category.findMany({
-        where: { userId },
-        orderBy: [{ nameKey: "asc" }, { id: "asc" }],
-        select: {
-          id: true,
-          name: true,
-          _count: {
-            select: {
-              notes: { where: { userId } },
-              chats: { where: { userId } },
-            },
-          },
-        },
-      }),
-      db.note.count({ where: { userId } }),
-      db.chat.count({ where: { userId } }),
-      db.note.count({ where: { userId, categoryId: null } }),
-      db.chat.count({ where: { userId, categoryId: null } }),
+      ownedCategoriesWithCounts(userId)
+        .orderBy([(row) => row.nameKey.asc(), (row) => row.id.asc()])
+        .all(),
+      Note.where({ userId }).aggregate((row) => ({ count: row.count() })),
+      Chat.where({ userId }).aggregate((row) => ({ count: row.count() })),
+      Note.where({ userId, categoryId: null }).aggregate((row) => ({
+        count: row.count(),
+      })),
+      Chat.where({ userId, categoryId: null }).aggregate((row) => ({
+        count: row.count(),
+      })),
     ]);
 
   return {
-    items,
-    totals: { notes, chats },
-    uncategorized: { notes: uncategorizedNotes, chats: uncategorizedChats },
+    items: categories.map(({ id, name, notes, chats }) => ({
+      id,
+      name: String(name),
+      _count: { notes, chats },
+    })),
+    totals: { notes: notes.count, chats: chats.count },
+    uncategorized: {
+      notes: uncategorizedNotes.count,
+      chats: uncategorizedChats.count,
+    },
   };
 }

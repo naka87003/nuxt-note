@@ -3,11 +3,7 @@ import type { H3Event } from "h3";
 import { createError } from "nuxt/server";
 import { getPrisma } from "./prisma";
 
-export const agentTokenSelect = {
-  id: true,
-  name: true,
-  createdAt: true,
-} as const;
+export const agentTokenSelect = ["id", "name", "createdAt"] as const;
 
 export function hashAgentToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -35,12 +31,10 @@ export async function getAgentUserId(event: H3Event) {
   )?.[1];
 
   const record = token
-    ? await getPrisma().agentToken.findUnique({
-        where: { tokenHash: hashAgentToken(token) },
-        select: {
-          userId: true,
-        },
-      })
+    ? await getPrisma()
+        .orm.public.AgentToken.where({ tokenHash: hashAgentToken(token) })
+        .select("userId")
+        .first()
     : null;
 
   if (!record) {

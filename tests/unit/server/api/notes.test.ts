@@ -1,3 +1,4 @@
+import { mockPrisma } from "~~/tests/helpers/prisma-mock";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import create from "~~/server/api/notes/index.post";
@@ -21,7 +22,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("~~/server/utils/prisma", () => ({
-  getPrisma: () => ({ note: mocks, category: { findFirst: mocks.category } }),
+  getPrisma: () =>
+    mockPrisma({ note: mocks, category: { findFirst: mocks.category } }),
 }));
 vi.mock("nuxt/server", () => ({
   createError: (details: object) => Object.assign(new Error(), details),
@@ -433,7 +435,7 @@ describe("saved-note mutations", () => {
   it.each([404, 409])(
     "distinguishes missing/foreign notes from changed notes on update: %s",
     async (statusCode) => {
-      mocks.update.mockRejectedValue({ code: "P2025" });
+      mocks.update.mockResolvedValue(null);
       mocks.findFirst.mockResolvedValue(
         statusCode === 404 ? null : { id: "note" },
       );
@@ -448,7 +450,7 @@ describe("saved-note mutations", () => {
   it("allows only one concurrent update of the same version", async () => {
     let current = version;
     mocks.update.mockImplementation(async ({ where, data }) => {
-      if (where.updatedAt.toISOString() !== current) throw { code: "P2025" };
+      if (where.updatedAt.toISOString() !== current) return null;
       current = data.updatedAt.toISOString();
 
       return { id: "note", ...data };

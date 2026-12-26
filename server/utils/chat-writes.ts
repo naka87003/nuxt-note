@@ -1,6 +1,6 @@
-import type { Prisma } from "~~/generated/prisma/client";
 import { createError } from "nuxt/server";
-import { getPrisma } from "./prisma";
+import { param } from "@prisma/orm-family-sql/relational-core/expression";
+import { getPrisma, type DatabaseTransaction } from "./prisma";
 import { ownedCategory, lockOwnedCategories } from "./categories";
 import {
   updateChatCategorySchema,
@@ -17,7 +17,7 @@ export async function moveOwnedCategoryChats(
 ) {
   const input = parseInput(moveCategoryInputSchema, body);
 
-  return getPrisma().$transaction(async (tx) => {
+  return getPrisma().transaction(async (tx) => {
     await lockOwnedCategories(tx, userId, [
       input.sourceCategoryId,
       input.targetCategoryId,
@@ -37,31 +37,36 @@ export async function moveOwnedCategoryChats(
 
 // Shared by standalone moves and Category merges within their transaction.
 export async function moveCategoryChats(
-  tx: Prisma.TransactionClient,
+  tx: DatabaseTransaction,
   userId: string,
   sourceCategoryId: string | null,
   targetCategoryId: string | null,
   currentChatId?: string,
 ) {
   // Aggregate on the server rather than returning every moved Chat ID.
-  const [moved] = await tx.$queryRaw<
-    { movedCount: number; currentChatMoved: boolean }[]
-  >`
+  const [moved] = await tx.query(
+    tx.raw.sql`
     WITH moved AS (
       UPDATE "Chat"
-      SET "categoryId" = ${targetCategoryId}::text,
+      SET "categoryId" = ${param(targetCategoryId, { codecId: "pg/text@1" })}::text,
           "updatedAt" = GREATEST(
             clock_timestamp() AT TIME ZONE 'UTC',
             "updatedAt" + INTERVAL '1 millisecond'
           )
       WHERE "userId" = ${userId}
-        AND "categoryId" IS NOT DISTINCT FROM ${sourceCategoryId}::text
+        AND "categoryId" IS NOT DISTINCT FROM ${param(sourceCategoryId, { codecId: "pg/text@1" })}::text
       RETURNING "id"
     )
     SELECT COUNT(*)::integer AS "movedCount",
-           COALESCE(bool_or("id" = ${currentChatId ?? null}::text), false) AS "currentChatMoved"
+           COALESCE(bool_or("id" = ${param(currentChatId ?? null, { codecId: "pg/text@1" })}::text), false) AS "currentChatMoved"
     FROM moved
-  `;
+  `
+      .returnsRow({
+        movedCount: "pg/int4@1",
+        currentChatMoved: "pg/bool@1",
+      })
+      .build(),
+  );
 
   if (!moved) {
     throw createError({
@@ -74,10 +79,10 @@ export async function moveCategoryChats(
 }
 
 async function throwChatWriteError(userId: string, id: string): Promise<never> {
-  const chat = await getPrisma().chat.findFirst({
-    where: { id, userId },
-    select: { id: true },
-  });
+  const chat = await getPrisma()
+    .orm.public.Chat.where({ id, userId })
+    .select("id")
+    .first();
 
   if (!chat) {
     throw createError({ statusCode: 404, statusMessage: "Chat not found" });
@@ -97,10 +102,9 @@ export async function updateOwnedChatCategory(
     throw createError({ statusCode: 404, statusMessage: "Chat not found" });
   }
 
-  const chat = await db.chat.findFirst({
-    where: { id, userId },
-    select: { id: true },
-  });
+  const chat = await db.orm.public.Chat.where({ id, userId })
+    .select("id")
+    .first();
 
   if (!chat) {
     throw createError({ statusCode: 404, statusMessage: "Chat not found" });
@@ -138,24 +142,19 @@ async function updateChatVersion(
     ? new Date(Math.max(Date.now(), expectedUpdatedAt.getTime() + 1))
     : undefined;
 
-  try {
-    return await getPrisma().chat.update({
-      where: { id, userId, updatedAt: expectedUpdatedAt },
-      data: { ...data, updatedAt },
-      select: { id: true, title: true, categoryId: true, updatedAt: true },
+  const chat = await getPrisma()
+    .orm.public.Chat.where({
+      id,
+      userId,
+      ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}),
+    })
+    .select("id", "title", "categoryId", "updatedAt")
+    .updateFirst({
+      ...data,
+      ...(updatedAt ? { updatedAt } : {}),
     });
-  } catch (error) {
-    if (
-      !error ||
-      typeof error !== "object" ||
-      !("code" in error) ||
-      error.code !== "P2025"
-    ) {
-      throw error;
-    }
 
-    return throwChatWriteError(userId, id);
-  }
+  return chat ?? throwChatWriteError(userId, id);
 }
 
 export async function deleteOwnedChat(
@@ -169,17 +168,17 @@ export async function deleteOwnedChat(
 
   const input = parseInput(deleteChatBodySchema, body);
 
-  const result = await getPrisma().chat.deleteMany({
-    where: {
+  const result = await getPrisma()
+    .orm.public.Chat.where({
       id,
       userId,
       ...(input.updatedAt === undefined
         ? {}
         : { updatedAt: new Date(input.updatedAt) }),
-    },
-  });
+    })
+    .deleteAndCount();
 
-  if (result.count) return { id, deleted: true };
+  if (result) return { id, deleted: true };
 
   if (input.updatedAt !== undefined) {
     return throwChatWriteError(userId, id);

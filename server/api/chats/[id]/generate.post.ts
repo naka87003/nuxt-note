@@ -51,18 +51,17 @@ export default defineEventHandler(async (event) => {
 
   await recoverGeneration(userId, id);
 
-  const generation = await getPrisma().$transaction(async (tx) => {
+  const generation = await getPrisma().transaction(async (tx) => {
     await lockIdleChat(tx, userId, id);
 
-    const chat = await tx.chat.findFirst({
-      where: { id, userId },
-      select: { categoryId: true, category: { select: { name: true } } },
-    });
+    const chat = await tx.orm.public.Chat.where({ id, userId })
+      .select("categoryId")
+      .include("category", (relation) => relation.select("name"))
+      .first();
 
-    const messages = await tx.message.findMany({
-      where: { chatId: id },
-      orderBy: messageOrder,
-    });
+    const messages = await tx.orm.public.Message.where({ chatId: id })
+      .orderBy(messageOrder)
+      .all();
 
     const question = messages.findLast((m) => m.role === "user");
 
@@ -82,8 +81,8 @@ export default defineEventHandler(async (event) => {
       });
     }
 
-    const reply = await tx.message.upsert({
-      where: { replyToId: messageId },
+    const reply = await tx.orm.public.Message.upsert({
+      conflictOn: ["replyToId"],
       create: {
         id: randomUUID(),
         chatId: id,
@@ -98,9 +97,9 @@ export default defineEventHandler(async (event) => {
       update: { content: "", status: "generating" },
     });
 
-    await tx.chat.updateMany({
-      where: { id, userId },
-      data: { generationId: attemptId, generationStartedAt: new Date() },
+    await tx.orm.public.Chat.where({ id, userId }).updateAndCount({
+      generationId: attemptId,
+      generationStartedAt: new Date(),
     });
 
     // Include successful/stopped exchanges and the current question. Failed partial text is excluded.
@@ -199,10 +198,10 @@ export default defineEventHandler(async (event) => {
       const openai = createOpenAI({ apiKey: config.openaiApiKey });
 
       const assertActive = async () => {
-        const active = await getPrisma().chat.findFirst({
-          where: { id, userId, generationId: attemptId },
-          select: { id: true },
-        });
+        const active = await getPrisma()
+          .orm.public.Chat.where({ id, userId, generationId: attemptId })
+          .select("id")
+          .first();
 
         if (!active) {
           controller.abort();

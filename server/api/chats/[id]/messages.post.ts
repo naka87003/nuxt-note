@@ -20,12 +20,14 @@ export default defineEventHandler(async (event) => {
   const message = messageInput(await readBody(event));
   await recoverGeneration(userId, id);
 
-  return getPrisma().$transaction(async (tx) => {
+  return getPrisma().transaction(async (tx) => {
     await lockIdleChat(tx, userId, id);
 
-    const existing = await tx.message.findFirst({
-      where: { id: message.id, chatId: id, role: "user" },
-    });
+    const existing = await tx.orm.public.Message.where({
+      id: message.id,
+      chatId: id,
+      role: "user",
+    }).first();
 
     if (existing) {
       if (existing.content !== message.content) {
@@ -38,10 +40,9 @@ export default defineEventHandler(async (event) => {
       return { messageId: existing.id };
     }
 
-    const last = await tx.message.findFirst({
-      where: { chatId: id },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    });
+    const last = await tx.orm.public.Message.where({ chatId: id })
+      .orderBy([(row) => row.createdAt.desc(), (row) => row.id.desc()])
+      .first();
 
     if (last?.role === "user") {
       throw createError({
@@ -50,15 +51,13 @@ export default defineEventHandler(async (event) => {
       });
     }
 
-    await tx.message.create({
-      data: {
-        ...message,
-        role: "user",
-        chatId: id,
-        createdAt: new Date(
-          Math.max(Date.now(), (last?.createdAt.getTime() ?? 0) + 1),
-        ),
-      },
+    await tx.orm.public.Message.create({
+      ...message,
+      role: "user",
+      chatId: id,
+      createdAt: new Date(
+        Math.max(Date.now(), (last?.createdAt.getTime() ?? 0) + 1),
+      ),
     });
 
     return { messageId: message.id };

@@ -1,3 +1,4 @@
+import { mockPrisma } from "~~/tests/helpers/prisma-mock";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   InvalidToolInputError,
@@ -68,7 +69,7 @@ const categories = vi.hoisted(() => ({
 }));
 
 vi.mock("~~/server/utils/prisma", () => ({
-  getPrisma: () => ({ category: categories }),
+  getPrisma: () => mockPrisma({ category: categories }),
 }));
 
 function setup(
@@ -1347,7 +1348,8 @@ describe("in-app Note tools", () => {
         categories.findFirst.mockResolvedValue({
           id: "category",
           name: "Nuxt",
-          _count: { notes: 2, chats: 4 },
+          notes: 2,
+          chats: 4,
         });
         const { tools, assertActive } = setup("owner", allowMutations);
         expect(

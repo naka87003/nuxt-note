@@ -68,7 +68,8 @@ Notes and Chat messages in any language.
 app/          Vue pages, layouts, and middleware
 server/       APIs, OAuth, and database access
 shared/       Types and shared logic
-prisma/       Database schema and migrations
+prisma/       Database contract and generated types
+migrations/   Database migration history
 tests/        Unit, Nuxt, and database tests
 scripts/      Verification tools
 docs/         Specification and operating guides

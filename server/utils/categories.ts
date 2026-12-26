@@ -1,11 +1,14 @@
 import { INPUT_LIMITS } from "#shared/utils/input-limits";
-import { Prisma } from "~~/generated/prisma/client";
 import { createError } from "nuxt/server";
-import { getPrisma } from "./prisma";
+import {
+  getPrisma,
+  isUniqueViolation,
+  type DatabaseTransaction,
+} from "./prisma";
 import { categoryIdSchema, categoryNameSchema } from "./input-schemas";
 
 export async function lockOwnedCategories(
-  tx: Prisma.TransactionClient,
+  tx: DatabaseTransaction,
   userId: string,
   ids: (string | null)[],
   lock: "share" | "update" = "share",
@@ -13,11 +16,14 @@ export async function lockOwnedCategories(
   const categoryIds = ids.filter((id) => id !== null);
 
   // Consistent lock order keeps both Categories owned and present until commit.
-  const categories = await tx.$queryRaw<{ id: string }[]>`
-    SELECT "id" FROM "Category"
-    WHERE "userId" = ${userId} AND "id" IN (${Prisma.join(categoryIds)})
-    ORDER BY "id" ${lock === "update" ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`}
-  `;
+  const owned = tx.orm.public.Category.where({ userId })
+    .where((row) => row.id.in(categoryIds))
+    .select("id")
+    .orderBy((row) => row.id.asc());
+
+  const categories = await (
+    lock === "update" ? owned.forUpdate() : owned.forShare()
+  ).all();
 
   if (categories.length !== categoryIds.length) {
     throw createError({ statusCode: 404, statusMessage: "Category not found" });
@@ -57,10 +63,10 @@ export async function ownedCategory(userId: string, value: unknown) {
 
   if (parsed.data == null) return null;
 
-  const category = await getPrisma().category.findFirst({
-    where: { id: parsed.data, userId },
-    select: { id: true },
-  });
+  const category = await getPrisma()
+    .orm.public.Category.where({ id: parsed.data, userId })
+    .select("id")
+    .first();
 
   if (!category) {
     throw createError({ statusCode: 404, statusMessage: "Category not found" });
@@ -70,12 +76,7 @@ export async function ownedCategory(userId: string, value: unknown) {
 }
 
 export function categoryConflict(error: unknown): never {
-  if (
-    error &&
-    typeof error === "object" &&
-    "code" in error &&
-    error.code === "P2002"
-  ) {
+  if (isUniqueViolation(error)) {
     throw createError({
       statusCode: 409,
       statusMessage: "A category with this name already exists",
@@ -89,10 +90,11 @@ export async function createOwnedCategory(userId: string, input: unknown) {
   const data = categoryName(input);
 
   try {
-    return await getPrisma().category.create({
-      data: { ...data, userId },
-      select: { id: true, name: true },
-    });
+    const category = await getPrisma()
+      .orm.public.Category.select("id", "name")
+      .create({ ...data, userId });
+
+    return { id: category.id, name: String(category.name) };
   } catch (error) {
     categoryConflict(error);
   }
@@ -106,12 +108,11 @@ export async function updateOwnedCategory(
   const data = categoryName(input);
 
   try {
-    const result = await getPrisma().category.updateMany({
-      where: { id, userId },
-      data,
-    });
+    const result = await getPrisma()
+      .orm.public.Category.where({ id, userId })
+      .updateAndCount(data);
 
-    if (!result.count) {
+    if (!result) {
       throw createError({
         statusCode: 404,
         statusMessage: "Category not found",
@@ -126,11 +127,11 @@ export async function updateOwnedCategory(
 
 export async function deleteOwnedCategory(userId: string, id: string) {
   // Foreign keys set both Notes and Chats to Uncategorized without deleting content.
-  const result = await getPrisma().category.deleteMany({
-    where: { id, userId },
-  });
+  const result = await getPrisma()
+    .orm.public.Category.where({ id, userId })
+    .deleteAndCount();
 
-  if (!result.count) {
+  if (!result) {
     throw createError({ statusCode: 404, statusMessage: "Category not found" });
   }
 

@@ -1,3 +1,4 @@
+import { mockPrisma } from "~~/tests/helpers/prisma-mock";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { readOwnedNote, searchOwnedNotes } from "~~/server/utils/note-reads";
@@ -22,7 +23,10 @@ const mocks = vi.hoisted(() => ({
   status: vi.fn(),
 }));
 
-vi.mock("~~/server/utils/prisma", () => ({ getPrisma: () => mocks }));
+vi.mock("~~/server/utils/prisma", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~~/server/utils/prisma")>()),
+  getPrisma: () => mockPrisma(mocks),
+}));
 vi.mock("nuxt/server", () => ({
   createError: (details: object) => Object.assign(new Error(), details),
 }));

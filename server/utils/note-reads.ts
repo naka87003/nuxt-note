@@ -2,6 +2,7 @@ import { createError } from "nuxt/server";
 import { getPrisma } from "./prisma";
 import { contentQuery } from "./content-query";
 import { contentPreview } from "#shared/utils/content-preview";
+import { or } from "@prisma/orm-postgres/orm-client";
 
 export async function searchOwnedNotes(
   userId: string,
@@ -10,24 +11,31 @@ export async function searchOwnedNotes(
   // Both the Notes API and the MCP tool validate pagination before calling this function.
   const { limit, offset } = query;
 
-  const notes = await getPrisma().note.findMany({
-    where: { userId, ...contentQuery(query, "markdown") },
-    select: {
-      id: true,
-      title: true,
-      categoryId: true,
-      updatedAt: true,
-      markdown: true,
-    },
-    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
-    take: limit + 1,
-    skip: offset,
+  const { categoryId, pattern } = contentQuery(query);
+
+  const owned = getPrisma().orm.public.Note.where({
+    userId,
+    ...(categoryId === undefined ? {} : { categoryId }),
   });
+
+  const matches = pattern
+    ? owned.where((row) =>
+        or(row.title.ilike(pattern), row.markdown.ilike(pattern)),
+      )
+    : owned;
+
+  const notes = await matches
+    .select("id", "title", "categoryId", "updatedAt", "markdown")
+    .orderBy([(row) => row.updatedAt.desc(), (row) => row.id.asc()])
+    .limit(limit + 1)
+    .offset(offset)
+    .all();
 
   return {
     notes: await Promise.all(
       notes.slice(0, limit).map(async ({ markdown, ...note }) => ({
         ...note,
+        title: String(note.title),
         preview: await contentPreview(markdown),
       })),
     ),
@@ -40,21 +48,14 @@ export async function readOwnedNote(userId: string, id: string | undefined) {
     throw createError({ statusCode: 404, statusMessage: "Note not found" });
   }
 
-  const note = await getPrisma().note.findFirst({
-    where: { id, userId },
-    select: {
-      id: true,
-      title: true,
-      markdown: true,
-      categoryId: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-  });
+  const note = await getPrisma()
+    .orm.public.Note.where({ id, userId })
+    .select("id", "title", "markdown", "categoryId", "createdAt", "updatedAt")
+    .first();
 
   if (!note) {
     throw createError({ statusCode: 404, statusMessage: "Note not found" });
   }
 
-  return note;
+  return { ...note, title: String(note.title) };
 }

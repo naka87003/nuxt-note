@@ -1,3 +1,4 @@
+import { mockPrisma } from "~~/tests/helpers/prisma-mock";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InvalidToolInputError } from "ai";
 import generate from "~~/server/api/chats/[id]/generate.post";
@@ -41,7 +42,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@vercel/functions", () => ({ waitUntil: mocks.waitUntil }));
-vi.mock("~~/server/utils/prisma", () => ({ getPrisma: () => mocks }));
+vi.mock("~~/server/utils/prisma", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~~/server/utils/prisma")>()),
+  getPrisma: () => mockPrisma(mocks),
+}));
 vi.mock("nuxt/server", () => ({
   createError: (details: object) => Object.assign(new Error(), details),
 }));
@@ -256,7 +260,7 @@ describe("Chat generation", () => {
           updatedAt: new Date(updatedAt),
         });
       } else {
-        mocks.chat.update.mockRejectedValue({ code: "P2025" });
+        mocks.chat.update.mockResolvedValue(null);
       }
 
       mocks.streamText.mockImplementation(({ tools }) => ({

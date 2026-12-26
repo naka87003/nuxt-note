@@ -1,3 +1,4 @@
+import { mockPrisma } from "~~/tests/helpers/prisma-mock";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import createChat from "~~/server/api/chats/index.post";
 import summarizeTitle from "~~/server/api/chats/[id]/title.post";
@@ -15,7 +16,10 @@ const mocks = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 
-vi.mock("~~/server/utils/prisma", () => ({ getPrisma: () => mocks }));
+vi.mock("~~/server/utils/prisma", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~~/server/utils/prisma")>()),
+  getPrisma: () => mockPrisma(mocks),
+}));
 vi.mock("nuxt/server", () => ({
   createError: (details: object) => Object.assign(new Error(), details),
 }));

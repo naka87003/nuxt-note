@@ -1,3 +1,4 @@
+import { mockPrisma } from "~~/tests/helpers/prisma-mock";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   Client,
@@ -42,7 +43,10 @@ const writes = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("~~/server/utils/prisma", () => ({ getPrisma: () => writes }));
+vi.mock("~~/server/utils/prisma", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~~/server/utils/prisma")>()),
+  getPrisma: () => mockPrisma(writes),
+}));
 const clients: Client[] = [];
 const handlers: ReturnType<typeof createMcpHandler>[] = [];
 beforeEach(() => {
@@ -554,7 +558,7 @@ describe("remote MCP tools", () => {
       "distinguishes missing/foreign Notes from rename conflicts: %j",
       async (existing) => {
         const client = await connect("owner");
-        writes.note.update.mockRejectedValue({ code: "P2025" });
+        writes.note.update.mockResolvedValue(null);
         writes.note.findFirst.mockResolvedValue(existing);
         expect(
           await client.callTool({
@@ -880,7 +884,7 @@ describe("remote MCP tools", () => {
       "distinguishes missing/foreign Chats from title update conflicts: %j",
       async (existing) => {
         const client = await connect("owner");
-        writes.chat.update.mockRejectedValue({ code: "P2025" });
+        writes.chat.update.mockResolvedValue(null);
         writes.chat.findFirst.mockResolvedValue(existing);
         expect(
           await client.callTool({
@@ -1080,7 +1084,7 @@ describe("remote MCP tools", () => {
         writes.chat.findFirst
           .mockResolvedValueOnce({ id: "chat" })
           .mockResolvedValueOnce(existing);
-        writes.chat.update.mockRejectedValue({ code: "P2025" });
+        writes.chat.update.mockResolvedValue(null);
         expect(
           await client.callTool({
             name: "update_chat_category",
@@ -1486,7 +1490,8 @@ describe("remote MCP tools", () => {
           writes.category.findFirst.mockResolvedValue({
             id: "category",
             name: "Nuxt",
-            _count: { notes: noteCount, chats: 0 },
+            notes: noteCount,
+            chats: 0,
           });
           const { tools } = await client.listTools();
           expect(
@@ -1516,12 +1521,8 @@ describe("remote MCP tools", () => {
             select: {
               id: true,
               name: true,
-              _count: {
-                select: {
-                  notes: { where: { userId: owner } },
-                  chats: { where: { userId: owner } },
-                },
-              },
+              notes: { where: { userId: owner }, count: true },
+              chats: { where: { userId: owner }, count: true },
             },
           });
         }
@@ -1634,7 +1635,7 @@ describe("remote MCP tools", () => {
       const client = await connect("owner");
       writes.category.updateMany
         .mockResolvedValueOnce({ count: 0 })
-        .mockRejectedValueOnce({ code: "P2002" })
+        .mockRejectedValueOnce({ sqlState: "23505" })
         .mockRejectedValueOnce(new Error("private database details"));
 
       for (const message of [
@@ -1809,7 +1810,7 @@ describe("remote MCP tools", () => {
     it("reports duplicate categories and hides database errors", async () => {
       const client = await connect("owner");
       writes.category.create
-        .mockRejectedValueOnce({ code: "P2002" })
+        .mockRejectedValueOnce({ sqlState: "23505" })
         .mockRejectedValueOnce(new Error("private database details"));
       expect(
         await client.callTool({
@@ -2176,7 +2177,7 @@ describe("remote MCP tools", () => {
 
     it.each(["missing", "foreign"])("hides a %s Note on update", async (id) => {
       const client = await connect("owner");
-      writes.note.update.mockRejectedValue({ code: "P2025" });
+      writes.note.update.mockResolvedValue(null);
       writes.note.findFirst.mockResolvedValue(null);
       expect(
         await client.callTool({
@@ -2204,7 +2205,7 @@ describe("remote MCP tools", () => {
 
     it("rejects stale updates and hides database failures", async () => {
       const client = await connect("owner");
-      writes.note.update.mockRejectedValueOnce({ code: "P2025" });
+      writes.note.update.mockResolvedValueOnce(null);
       writes.note.findFirst.mockResolvedValue({ id: "note" });
 
       const result = await client.callTool({
@@ -2368,7 +2369,7 @@ describe("remote MCP tools", () => {
       "distinguishes inaccessible Notes from category update conflicts: %j",
       async (existing) => {
         const client = await connect("owner");
-        writes.note.update.mockRejectedValue({ code: "P2025" });
+        writes.note.update.mockResolvedValue(null);
         writes.note.findFirst.mockResolvedValue(existing);
         expect(
           await client.callTool({

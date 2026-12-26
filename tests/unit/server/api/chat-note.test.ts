@@ -1,3 +1,4 @@
+import { mockPrisma } from "~~/tests/helpers/prisma-mock";
 import { EventEmitter } from "node:events";
 import type { ChatMessage } from "#shared/types/chat";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,14 +25,18 @@ vi.mock("nuxt/server", () => ({
   createError: (details: object) => Object.assign(new Error(), details),
 }));
 vi.mock("~~/server/utils/prisma", () => ({
-  getPrisma: () => ({
-    chat: { findFirst: mocks.findFirst },
-    category: { findMany: mocks.categories },
-  }),
+  getPrisma: () =>
+    mockPrisma({
+      chat: { findFirst: mocks.findFirst },
+      category: { findMany: mocks.categories },
+    }),
 }));
 vi.mock("~~/server/utils/chat-generation", () => ({
   recoverGeneration: mocks.recover,
-  messageOrder: [{ createdAt: "asc" }, { id: "asc" }],
+  messageOrder: [
+    (row: { createdAt: { asc: () => unknown } }) => row.createdAt.asc(),
+    (row: { id: { asc: () => unknown } }) => row.id.asc(),
+  ],
 }));
 vi.hoisted(() => {
   vi.stubGlobal("defineEventHandler", (handler: unknown) => handler);

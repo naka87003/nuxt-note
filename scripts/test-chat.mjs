@@ -266,9 +266,30 @@ try {
   );
 
   // Notes share this isolated app, session and database; never touch live data.
-  const noteBody = { title: "Original", markdown: "# Hello", categoryId: null };
+  const noteBody = {
+    title: "Original",
+    markdown: "# Hello 100%_",
+    categoryId: null,
+  };
+
   const newNote = await (await api("/api/notes", noteBody)).json();
   const notePath = `/api/notes/${newNote.id}`;
+
+  const matchingNotes = await (
+    await api("/api/notes?q=HELLO%20100%25_")
+  ).json();
+
+  assert.deepEqual(
+    matchingNotes.items.map((note) => note.id),
+    [newNote.id],
+  );
+  const nonMatchingNotes = await (await api("/api/notes?q=%25%25")).json();
+  assert.deepEqual(nonMatchingNotes.items, []);
+  const matchingChats = await (await api("/api/chats?q=slow")).json();
+  assert.deepEqual(
+    matchingChats.items.map((chat) => chat.id),
+    [chatId],
+  );
   assert.equal(
     (
       await fetch(base + notePath, {
@@ -309,6 +330,11 @@ try {
   assert.equal(updatedNote.title, "Untitled note");
   assert.equal(updatedNote.markdown, changed.markdown);
   assert.equal(updatedNote.categoryId, category.id);
+  const categories = await (await api("/api/categories")).json();
+  assert.deepEqual(
+    categories.items.find((item) => item.id === category.id)?._count,
+    { notes: 1, chats: 0 },
+  );
   assert(
     Date.parse(updatedNote.updatedAt) >= Date.parse(updatedNote.createdAt),
   );

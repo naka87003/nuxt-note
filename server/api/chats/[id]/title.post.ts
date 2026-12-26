@@ -20,18 +20,22 @@ export default defineEventHandler(async (event) => {
 
   const prisma = getPrisma();
 
-  const question = await prisma.message.findFirst({
-    where: { chatId: id, role: "user" },
-    orderBy: messageOrder,
-  });
+  const question = await prisma.orm.public.Message.where({
+    chatId: id,
+    role: "user",
+  })
+    .orderBy(messageOrder)
+    .first();
 
   if (!question) {
     return { title: chat.title };
   }
 
-  const reply = await prisma.message.findFirst({
-    where: { chatId: id, replyToId: question.id, status: "completed" },
-  });
+  const reply = await prisma.orm.public.Message.where({
+    chatId: id,
+    replyToId: question.id,
+    status: "completed",
+  }).first();
 
   const config = useRuntimeConfig(event);
 
@@ -51,13 +55,13 @@ export default defineEventHandler(async (event) => {
       return { title: chat.title };
     }
 
-    const updated = await prisma.chat.updateMany({
-      // Preserve any title changed while this request was in flight.
-      where: { id, userId, title: null },
-      data: { title },
-    });
+    const updated = await prisma.orm.public.Chat.where({
+      id,
+      userId,
+      title: null,
+    }).updateAndCount({ title });
 
-    return { title: updated.count ? title : null };
+    return { title: updated ? title : null };
   } catch {
     return { title: chat.title };
   }

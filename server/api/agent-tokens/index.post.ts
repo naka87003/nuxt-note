@@ -23,10 +23,9 @@ export default defineEventHandler(async (event) => {
 
   const { token, tokenHash } = newAgentToken();
 
-  const record = await getPrisma().agentToken.create({
-    data: { userId, name: parsed.data.name, tokenHash },
-    select: agentTokenSelect,
-  });
+  const record = await getPrisma()
+    .orm.public.AgentToken.select(...agentTokenSelect)
+    .create({ userId, name: parsed.data.name, tokenHash });
 
   setResponseStatus(event, 201);
 

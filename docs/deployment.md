@@ -16,8 +16,8 @@ PostgreSQL access, and AI streaming. Keep the framework-managed output settings.
 | Production branch | `main`                                                                                                                    |
 | Node              | Use Node.js 26.x and check the build and Function versions against `engines.node` in `package.json`                       |
 | Package manager   | Use the version pinned in `package.json`; verify install logs                                                             |
-| Install           | Frozen lockfile installation; retain postinstall for Nuxt preparation and Prisma generation                               |
-| Build             | `pnpm build` (Prisma generation + Nuxt build; no migrations)                                                              |
+| Install           | Frozen lockfile installation; postinstall runs `nuxt prepare`                                                             |
+| Build             | `pnpm build` uses the committed Prisma contract artifacts                                                                 |
 | Nitro preset      | Vercel auto-detection, or `NITRO_PRESET=vercel` if explicitly needed                                                      |
 | Function region   | Near the Supabase database; verify the deployed region                                                                    |
 | Function duration | Allow the 120-second Chat generation timeout plus database work and final persistence; verify the effective hosting limit |
@@ -43,7 +43,7 @@ so partial answers can be saved after disconnect. See
 Use the Nuxt Note Supabase database. Keep the original nuxt-chat database separate,
 and isolate Preview/local data and secrets from production.
 
-Runtime uses `@prisma/adapter-pg` with a maximum pool size of five per process;
+Runtime uses the Prisma 8 PostgreSQL client with a maximum pool size of five per process;
 multiple function instances can each create a pool. Use the Supabase Transaction
 pooler connection for serverless runtime and a direct or Session pooler connection
 for migrations. Verify TLS, connection limits, role privileges, and backup/restore
@@ -66,12 +66,17 @@ Scope Production secrets to Production. Never upload `.env` or expose secrets in
 public runtime config. Redeploy after adding, changing, or deleting Vercel
 environment variables.
 
-Builds do not apply migrations. For an existing database, check
-`pnpm exec prisma migrate status` and apply pending migrations with
-`pnpm db:migrate` through a controlled release step. For a fresh empty database,
-apply the committed migrations once. Do not reset production, replay an applied
-init, or delete migration history. Use new migrations for schema changes. See
-[database initialization](development.md#database-initialization).
+Apply migrations through a controlled release step using the target
+environment's direct or Session pooler connection. The migration role needs
+permission to create Prisma's metadata schema. For a dedicated Supabase
+`prisma` role, check the database `CREATE` privilege and the
+`public, extensions` search path.
+
+Sign and verify each existing Prisma 7 database once before deploying Prisma 8.
+Before applying a release, check the pending operations with
+`pnpm exec prisma db migrate --dry-run --no-advance-ref`, then apply them with
+`pnpm db:migrate`. A fresh empty database can apply the baseline directly.
+See [database initialization](development.md#database-initialization).
 
 ## Domain and MCP configuration
 
@@ -117,7 +122,7 @@ used by this application's GitHub OAuth flow.
 ## Deployment verification
 
 1. Review the release diff and run the applicable checks from `package.json`:
-   lint, formatting, typecheck, unit tests, Prisma validation, and build. Run
+   lint, formatting, typecheck, unit tests, `pnpm db:validate`, and build. Run
    disposable database/Chat checks when relevant; never point fixtures at production.
 2. Check migrations, scoped environment variables, OAuth callbacks, database
    backups, and a schema-compatible rollback target before deploying.
