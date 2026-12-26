@@ -101,6 +101,89 @@ describe("NoteEditorForm", () => {
     expect(wrapper.emitted("update:category")?.at(-1)).toEqual(["work"]);
   });
 
+  it.each([
+    ["- Buy milk", "- Buy milk\n- "],
+    ["  9) Write notes", "  9) Write notes\n  10) "],
+    ["* [X] Done", "* [X] Done\n* "],
+    ["- Buy milk\n- [ ] ", "- Buy milk\n- [ ] \n- "],
+    ["- Buy milk\n- ", "- Buy milk\n"],
+    ["```\n- example\n```\n+ Item", "```\n- example\n```\n+ Item\n+ "],
+  ])("continues or ends the list after %j", async (before, after) => {
+    const suffix = "\nFollowing text";
+
+    const wrapper = await mountSuspended(NoteEditorForm, {
+      props: { ...baseProps, markdown: before + suffix },
+    });
+
+    const { element } = wrapper.get("textarea");
+    element.setSelectionRange(before.length, before.length);
+
+    const lineBreak = new InputEvent("beforeinput", {
+      inputType: "insertLineBreak",
+      bubbles: true,
+      cancelable: true,
+    });
+
+    element.dispatchEvent(lineBreak);
+
+    expect(lineBreak.defaultPrevented).toBe(true);
+    expect(element.value).toBe(after + suffix);
+    expect(element.selectionStart).toBe(after.length);
+    expect(element.selectionEnd).toBe(after.length);
+    expect(wrapper.emitted("update:markdown")?.at(-1)).toEqual([
+      after + suffix,
+    ]);
+  });
+
+  it.each([
+    { markdown: "Regular text" },
+    { markdown: "- - -" },
+    { markdown: "~~~md\n- Sample" },
+    { markdown: "    - Indented code" },
+    { markdown: "- List item", isComposing: true },
+    { markdown: "- List item", inputType: "insertCompositionText" },
+    { markdown: "- List item", cancelable: false },
+    { markdown: "- List item", shiftKey: true },
+    { markdown: "- List item", selection: [0, 3] },
+    { markdown: "- List item", selection: [3, 3] },
+  ])(
+    "lets the browser handle input for %j",
+    async ({ markdown, selection, shiftKey, ...input }) => {
+      const wrapper = await mountSuspended(NoteEditorForm, {
+        props: { ...baseProps, markdown },
+      });
+
+      const { element } = wrapper.get("textarea");
+      element.setSelectionRange(
+        selection?.[0] ?? markdown.length,
+        selection?.[1] ?? markdown.length,
+      );
+
+      if (shiftKey) {
+        element.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Enter",
+            bubbles: true,
+            shiftKey,
+          }),
+        );
+      }
+
+      const beforeInput = new InputEvent("beforeinput", {
+        inputType: "insertLineBreak",
+        bubbles: true,
+        cancelable: true,
+        ...input,
+      });
+
+      element.dispatchEvent(beforeInput);
+
+      expect(beforeInput.defaultPrevented).toBe(false);
+      expect(element.value).toBe(markdown);
+      expect(wrapper.emitted("update:markdown")).toBeUndefined();
+    },
+  );
+
   it("switches views and preserves content and the desktop split choice on resize", async () => {
     const wrapper = await mountSuspended(NoteEditorForm, { props: baseProps });
     const pane = wrapper.get(".note-editor-panes");
