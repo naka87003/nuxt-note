@@ -24,6 +24,7 @@ useSeoMeta({
 
 <template>
   <UApp :toaster="{ progress: false }">
+    <NuxtLoadingIndicator />
     <NuxtRouteAnnouncer />
     <UnsavedChangesModal />
     <NuxtLayout>
