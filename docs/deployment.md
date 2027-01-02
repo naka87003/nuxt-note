@@ -21,7 +21,7 @@ PostgreSQL access, and AI streaming. Keep the framework-managed output settings.
 | Nitro preset      | Vercel auto-detection, or `NITRO_PRESET=vercel` if explicitly needed                                                      |
 | Function region   | Near the Supabase database; verify the deployed region                                                                    |
 | Function duration | Allow the 120-second Chat generation timeout plus database work and final persistence; verify the effective hosting limit |
-| Cache             | No shared/CDN caching or prerendering of authenticated pages, APIs, or OAuth/session routes                               |
+| Cache             | No shared/CDN caching or prerendering of `/`, authenticated pages, APIs, or OAuth/session routes                          |
 
 Enter the build command as plain `pnpm build`, without Markdown backticks.
 Vercel manages Node.js minor and patch updates. To verify the deployed versions,

@@ -93,10 +93,12 @@ for integration commands, prerequisites, and the
 pnpm dev
 ```
 
-1. Open http://localhost:3001, sign in with GitHub, and check that `/notes` displays your profile.
-2. Create, edit, and delete a disposable Note; check Markdown preview and unsaved-change confirmation.
-3. Send a Chat message, verify shared categories, and check desktop/mobile layouts.
-4. Sign out, then verify that opening `/notes` redirects to `/`.
+1. While signed out, open [the sign-in error state](http://localhost:3001/?error=github#login) at mobile width. Check that the error and GitHub button are visible together.
+2. Open [the landing page](http://localhost:3001/), sign in with GitHub and check that revisiting `/` redirects to `/notes`.
+3. Create, edit, and delete a disposable Note; check Markdown preview and unsaved-change confirmation.
+4. Send a Chat message, verify shared categories, and check desktop/mobile layouts.
+5. Open **Profile → Theme**. Preview a swatch without selecting it, then choose both colors and reload. Check that the colors persist and **Reset to default** restores green and gray.
+6. Sign out, then verify that opening `/notes` redirects to `/`.
 
 `/api/health` checks liveness only. Use the [deployment checklist](deployment.md#deployment-verification)
 for full hosted verification, including streaming recovery and physical devices.

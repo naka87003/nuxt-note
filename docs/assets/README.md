@@ -1,8 +1,8 @@
-# Landing page assets
+# Brand and sign-in assets
 
-## Logo assets
+## Logo and GitHub sign-in
 
-The landing page, workspace, and settings headers use `AppBrand.vue`. The symbol and Note fills follow `--ui-primary`. The logo and original illustrations are available in [Brand Assets and Illustrations](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=238-1888).
+The landing page, workspace, and settings headers use `AppBrand.vue`. The symbol and Note fills follow `--ui-primary`. See [Brand Assets](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=238-1888) for the current logo and [Archive](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=671-6810) for the retired landing illustrations.
 
 The sign-in button uses `public/images/github-invertocat.svg` from the [GitHub Brand Toolkit](https://brand.github.com/foundations/logo).
 

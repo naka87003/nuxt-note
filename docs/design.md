@@ -2,8 +2,8 @@
 
 ## Designs
 
-The Production page contains the representative screens, compact state examples,
-and shared components. [Nuxt Note in Figma](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n)
+The Production page in [Nuxt Note](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n) contains representative screens, compact state examples and shared components.
+See [Landing page and GitHub sign-in](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=92-1009) for responsive layouts and [Account states](https://www.figma.com/design/gkpXsU7QuoSzpXxo3QC99n?node-id=670-4928) for sign-in feedback, the profile menu and the theme dialog.
 
 Use the published Nuxt UI v4 library for standard controls and local components
 for Nuxt Note-specific content and layouts.
@@ -31,16 +31,15 @@ for account data and tokens.
 
 Render desktop, medium, and mobile views to check overlap, clipping, text, and
 navigation. Use the [responsive specification](specification.md#responsive-interface)
-for breakpoints and state preservation. Product previews should use editable UI
-layers in Figma and Vue/CSS in the app, with the appropriate viewport layout.
-Decorative artwork can use exported SVGs. Preview components fetch no account data
-and make no AI requests.
+for breakpoints and state preservation. Use editable UI layers for screens and
+SVGs for artwork.
 
 ## Visual conventions
 
 - Inter, a dark gray palette, and Nuxt green (`#00c16a`). Reuse the application's
   Nuxt UI controls, Lucide icons, and palette tokens.
-- A 64px header, 28px GitHub avatar, and 288px desktop category sidebar.
+- Use a 64px header in the workspace and settings, a 28px GitHub avatar,
+  and a 288px desktop category sidebar.
   Bottom-align the brand symbol and title, trimming lower text whitespace.
 - Navigation uses Inter 14px / Medium; active items use primary text and an
   elevated background. Use bold button labels and at least 44px mobile touch targets.

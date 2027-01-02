@@ -32,7 +32,7 @@ Notes remains the main workspace. One shared Category model organizes notes and 
 - New and saved notes share the same editor. Edit opens a local snapshot; the reader remains the default on reload. Title, Markdown and optional category are saved together. The category selector changes only the draft and does not change the navigation filter until Save succeeds.
 - Desktop/tablet editing hides the list without changing its saved visibility preference, selection, search or scroll. Edit / Split view / Preview switch the same draft; mobile offers Edit / Preview. Resizing preserves all fields. Cancel returns a saved note to its reader, or a new note to the list.
 - Dirty means title, Markdown or category differs from the editor's initial snapshot; reverting all fields removes the warning. Preview changes never save or discard content. Untouched new notes can be cancelled without confirmation.
-- For dirty notes, Cancel, Back, another note, category/filter navigation, workspace switching, home and sign-out use the shared Keep editing / Discard changes confirmation. Keeping edits cancels the requested action; discarding completes it. Reload/close uses the browser's native confirmation. Saving disables fields, duplicate submission, Cancel and app navigation; a save failure retains the full draft for retry.
+- For dirty notes, Cancel, Back, another note, category/filter navigation, workspace switching, Agent access and sign-out use the shared Keep editing / Discard changes confirmation. Keeping edits cancels the requested action; discarding completes it. Reload/close uses the browser's native confirmation. Saving disables fields, duplicate submission, Cancel and app navigation; a save failure retains the full draft for retry.
 
 ## Input limits
 
@@ -127,14 +127,23 @@ Code blocks in Note readers/previews and assistant messages offer a copy control
 - List headings place the creation button on the right of the category name when both fit. The button wraps onto its own row when more space is needed. Names use their actual height, up to two lines, with the full name available on hover; sidebar category names truncate to one line. Keep buttons from shrinking and mobile touch targets at least 44px.
 - Notes empty state keeps the notebook-pen icon and always says “Your new note starts here.” Its subtitle is “Select a note or create a new one.” and its New note follows the list's creation destination. Chat's empty card always says “Start your chat”, with no period or subtitle. When creating within a category, show a non-interactive folder badge with the category name on the right side of the toolbar on desktop and mobile. All / Uncategorized omit the badge. Truncate long badge labels and expose the full category name via a tooltip and accessible label. Center the card in the content area below the toolbar.
 - Keep the conversation and composer centered with an 800px maximum width inside their pane, reducing internal width as needed. Long code blocks scroll horizontally inside the block. Avoid page-wide horizontal scrolling; account for the on-screen keyboard and bottom safe area on mobile.
-- Display the Nuxt logo and Nuxt Note in the header, with the GitHub avatar on the right. Do not repeat the logo in the sidebar.
+- Keep the brand non-interactive. Center it in the workspace header from 640px wide and hide it below that width. Keep the profile menu on the right. Settings has a separate Back to Notes control.
 - Bottom-align the logo and title, trimming the text's lower whitespace.
 - Navigation uses Inter 14px / Medium. Active items use primary-colored text and bg-elevated.
 - Mobile controls should provide touch targets of at least 44px.
 
+## Profile and theme
+
+- Open the avatar menu in the workspace or settings to access Theme, Agent access or Sign out.
+- In the Theme dialog, hover over an accent or neutral swatch to preview it. Leaving the swatch restores the saved colors. Selecting a swatch applies it immediately and keeps the dialog open.
+- Store colors in browser cookies and restore them during server rendering. Reset to default restores green and gray. The landing page uses the saved colors without offering a theme picker.
+- Signing out clears the workspace search and category selection and returns to `/`.
+
 ## Landing page responsiveness
 
-Redirect signed-in visitors from `/` to `/notes`. For signed-out visitors, split the viewport into equal halves from 960px wide. Place the introduction and features on the left and GitHub sign-in on the right. Below 960px, show the introduction, features, and GitHub sign-in in that order. Use one feature column below 768px and two columns at wider sizes.
+Render `/` on the server and redirect signed-in visitors to `/notes`. Signed-out visitors start GitHub sign-in directly from `/`. If GitHub sign-in fails, return to `/?error=github#login` and show the error above the retry button.
+
+For signed-out visitors, split the viewport into equal halves from 960px wide. Place the introduction and features on the left and GitHub sign-in on the right. Below 960px, show the introduction, features, and GitHub sign-in in that order. Use one feature column below 768px and two columns at wider sizes. On narrow screens the sign-in button may sit below the fold.
 
 ## Data boundaries
 

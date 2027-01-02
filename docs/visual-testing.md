@@ -43,9 +43,10 @@ Use real components with synthetic fixtures. The preview fixes the green/gray
 dark theme and disables motion and the caret. Use `play` to reach stable states
 through real controls and wait for meaningful content, fonts, and images.
 
-These are component/composed-view checks. Authenticated application pages,
-routing, streaming, portalled dialogs, and alternate theme colors are outside
-this coverage. Do not use live account data, OAuth, or AI responses for snapshots.
+Storybook does not cover the landing page, authenticated routes, streaming,
+portalled dialogs or alternate theme colors. Use the [local checks](development.md#running-and-verifying-the-app)
+for sign-in and theme changes. Do not use live account data, OAuth or AI responses
+for snapshots.
 
 ## GitHub Actions manual execution
 
