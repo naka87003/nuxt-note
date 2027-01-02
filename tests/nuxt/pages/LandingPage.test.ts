@@ -1,7 +1,7 @@
 import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { beforeEach, expect, it, vi } from "vitest";
-import { useUserSession } from "#imports";
+import { useRouter, useUserSession } from "#imports";
 import LandingPage from "~/pages/index.vue";
 
 const { navigateTo } = vi.hoisted(() => ({ navigateTo: vi.fn() }));
@@ -20,12 +20,14 @@ beforeEach(() => {
   };
 });
 
-async function mountLanding(route = "/") {
+async function mountLanding() {
   return mountSuspended(LandingPage, {
-    route,
+    route: "/",
+    attachTo: document.body,
     global: {
       stubs: {
         AppBrand: true,
+        UIcon: true,
       },
     },
   });
@@ -63,7 +65,8 @@ it("starts GitHub sign-in directly and allows retry after going back", async () 
 
 it("shows GitHub errors alongside the sign-in button", async () => {
   useUserSession().session.value = {};
-  const wrapper = await mountLanding("/?error=github#login");
+  const wrapper = await mountLanding();
+  await useRouter().push("/?error=github#login");
   await flushPromises();
 
   const login = wrapper.get("#login");
