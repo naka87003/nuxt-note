@@ -335,7 +335,7 @@ async function remove() {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 32px 32px;
+  padding: 24px 32px;
 }
 .note-reader-error {
   flex-shrink: 0;
@@ -344,7 +344,7 @@ async function remove() {
 }
 @media (width < 768px) {
   .note-reader-body {
-    padding: 16px;
+    padding-inline: 16px;
   }
   .note-reader-error {
     margin: 16px;

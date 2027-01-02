@@ -407,7 +407,7 @@ async function remove() {
     </UAlert>
     <div v-else-if="chat" class="chat-session">
       <div ref="messagePane" class="chat-messages" @scroll="onScroll">
-        <div ref="messageContent" class="chat-inner space-y-6 py-4">
+        <div ref="messageContent" class="chat-inner space-y-6 py-6">
           <h1 class="wrap-anywhere text-2xl font-semibold">
             <TypewriterText :text="displayChatTitle(chat)" />
           </h1>
