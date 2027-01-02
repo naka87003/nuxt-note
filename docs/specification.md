@@ -136,14 +136,19 @@ Code blocks in Note readers/previews and assistant messages offer a copy control
 
 - Open the avatar menu in the workspace or settings to access Theme, Agent access or Sign out.
 - In the Theme dialog, hover over an accent or neutral swatch to preview it. Leaving the swatch restores the saved colors. Selecting a swatch applies it immediately and keeps the dialog open.
-- Store colors in browser cookies and restore them during server rendering. Reset to default restores green and gray. The landing page uses the saved colors without offering a theme picker.
+- Store colors in browser cookies and restore them during server rendering. Reset to default restores green and gray. Signed-out visitors can preview and change the same colors from the palette button in the landing page header at all screen sizes.
 - Signing out clears the workspace search and category selection and returns to `/`.
 
 ## Landing page responsiveness
 
 Render `/` on the server and redirect signed-in visitors to `/notes`. Signed-out visitors start GitHub sign-in directly from `/`. If GitHub sign-in fails, return to `/?error=github#login` and show the error above the retry button.
 
-For signed-out visitors, split the viewport into equal halves from 960px wide. Place the introduction and features on the left and GitHub sign-in on the right. Below 960px, show the introduction, features, and GitHub sign-in in that order. Use one feature column below 768px and two columns at wider sizes. On narrow screens the sign-in button may sit below the fold.
+Align the header, main content, and footer to the same horizontal margins. Place the logo on the left and the theme picker on the right. The footer links to the source code on GitHub.
+
+- Below 960px, stack the introduction, GitHub sign-in, and features in that order. The sign-in button scrolls with the page.
+- From 960px, place sign-in on the left and features on the right below the introduction. At 1200px and above, arrange the four features in two columns.
+- At every width, let the sign-in button fill its column and show the privacy note below it.
+- Respect reduced motion preferences by disabling the introductory fade and keeping background particles still.
 
 ## Data boundaries
 

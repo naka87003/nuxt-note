@@ -1,3 +1,5 @@
-export const siteTitle = "Nuxt Note — Keep your ideas. Grow your thinking.";
+export const headline = "Keep what you learn.";
+export const tagline = "Make it better every day.";
+export const siteTitle = `Nuxt Note — ${headline} ${tagline}`;
 export const siteDescription =
-  "Capture what you learn, explore ideas, and turn useful conversations into notes.";
+  "Capture knowledge, keep it organized, and refine it to deepen your understanding.";

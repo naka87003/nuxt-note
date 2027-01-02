@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useEventListener } from "@vueuse/core";
-import { siteDescription, siteTitle } from "~/utils/seo";
+import { headline, siteDescription, siteTitle, tagline } from "~/utils/seo";
 
 definePageMeta({ layout: false });
 const { loggedIn } = useUserSession();
@@ -31,22 +31,22 @@ const features = [
   {
     icon: "i-lucide-file-text",
     title: "Markdown notes",
-    description: "Write and preview Markdown.",
+    description: "Write what you learn in Markdown.",
   },
   {
     icon: "i-lucide-folder-search",
     title: "Categories and search",
-    description: "Organize and find notes and chats.",
+    description: "Organize and find your notes easily.",
   },
   {
     icon: "i-lucide-messages-square",
     title: "AI chat",
-    description: "Turn AI conversations into notes.",
+    description: "Refine your knowledge with AI.",
   },
   {
     icon: "i-lucide-plug",
     title: "MCP integration",
-    description: "Connect AI agents to your notes.",
+    description: "Connect your notes to your AI tools.",
   },
 ];
 
@@ -57,102 +57,126 @@ useSeoMeta({
 </script>
 
 <template>
-  <div class="landing">
+  <div class="landing bg-muted">
     <a href="#main-content" class="skip-link">Skip to content</a>
-    <header class="public-header">
+    <header
+      class="flex h-16 items-center justify-between border-b border-default"
+    >
       <AppBrand />
+      <ThemePopover />
     </header>
     <main id="main-content">
+      <LandingBackgroundDots />
       <div class="hero">
-        <h1>Keep your ideas.<span>Grow your thinking.</span></h1>
+        <h1>
+          {{ headline }} <span class="block text-primary">{{ tagline }}</span>
+        </h1>
         <p>{{ siteDescription }}</p>
       </div>
+      <section id="login" class="access-panel" aria-label="Sign in">
+        <UAlert
+          v-if="route.query.error === 'github'"
+          color="error"
+          variant="soft"
+          role="alert"
+          title="GitHub sign-in could not be completed."
+          description="Please try signing in again."
+        />
+        <UButton
+          type="button"
+          :loading="signingIn"
+          size="xl"
+          block
+          class="min-h-12"
+          @click="signIn"
+        >
+          <img
+            v-if="!signingIn"
+            src="/images/github-invertocat.svg"
+            width="20"
+            height="20"
+            alt=""
+          />
+          Sign in with GitHub
+        </UButton>
+        <p class="small-copy">Your notes are private by default.</p>
+      </section>
       <section id="features" class="feature-grid" aria-label="Features">
         <article
           v-for="feature in features"
           :key="feature.title"
-          class="feature-card"
+          class="feature-card grid grid-cols-[auto_1fr] gap-x-3"
         >
-          <UIcon :name="feature.icon" class="size-5 text-primary" />
+          <UIcon :name="feature.icon" class="row-span-2 size-6 text-primary" />
           <h2>{{ feature.title }}</h2>
           <p>{{ feature.description }}</p>
         </article>
       </section>
-      <section id="login" class="access-panel" aria-labelledby="access-title">
-        <div class="notebook-access">
-          <h2 id="access-title">Your ideas, in one place.</h2>
-          <UAlert
-            v-if="route.query.error === 'github'"
-            color="error"
-            variant="soft"
-            role="alert"
-            title="GitHub sign-in could not be completed."
-            description="Please try signing in again."
-          />
-          <UButton
-            type="button"
-            :loading="signingIn"
-            size="xl"
-            block
-            class="min-h-12"
-            @click="signIn"
-          >
-            <img
-              v-if="!signingIn"
-              src="/images/github-invertocat.svg"
-              width="20"
-              height="20"
-              alt=""
-            />
-            Sign in with GitHub
-          </UButton>
-          <p class="small-copy">Your notes are private to your account.</p>
-        </div>
-      </section>
     </main>
+    <footer>
+      <a
+        href="https://github.com/naka87003/nuxt-note"
+        class="inline-flex min-h-11 items-center gap-2 text-sm text-muted hover:text-highlighted hover:underline"
+      >
+        <img
+          src="/images/github-invertocat.svg"
+          width="16"
+          height="16"
+          alt=""
+          class="invert"
+        />
+        Source code on GitHub
+      </a>
+    </footer>
   </div>
 </template>
 
 <style scoped>
 .landing {
-  --gutter: clamp(32px, 5vw, 96px);
-  --intro-width: 60%;
+  --column-gap: clamp(48px, 7vw, 112px);
+  --login-width: 440px;
+  --features-width: 560px;
+  --content-width: calc(
+    var(--login-width) + var(--column-gap) + var(--features-width)
+  );
+  --gutter: max(16px, 5vw, (100% - var(--content-width)) / 2);
   position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100dvh;
 }
-.public-header {
-  position: absolute;
-  inset: 0 0 auto;
-  display: flex;
-  align-items: center;
-  min-height: 84px;
+header,
+main,
+footer {
   padding-inline: var(--gutter);
 }
-main {
-  display: grid;
-  grid-template-columns: var(--intro-width) minmax(0, 1fr);
-  grid-template-rows: 53fr 47fr;
-  min-height: 100dvh;
-  background: var(--ui-bg-muted)
-    radial-gradient(
-      ellipse 55% 36% at right top,
-      color-mix(in srgb, var(--ui-primary) 25%, transparent),
-      transparent
-    )
-    left top / var(--intro-width) 100% no-repeat;
+footer {
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
 }
-.hero,
-.feature-grid {
-  width: min(100% - 2 * var(--gutter), 600px);
-  margin-inline: auto;
+main {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, var(--login-width)) minmax(
+      0,
+      var(--features-width)
+    );
+  place-content: center;
+  align-items: start;
+  gap: clamp(40px, 4vw, 64px) var(--column-gap);
+  padding-block: 32px;
+  background: radial-gradient(
+    ellipse 55% 36% at right top,
+    color-mix(in srgb, var(--ui-primary) 25%, transparent),
+    transparent
+  );
 }
 .hero {
-  align-self: end;
-  padding: 136px 0 48px;
+  grid-column: 1 / -1;
 }
 h1,
 h2 {
   color: var(--ui-text-highlighted);
-  font-weight: 700;
 }
 h1 {
   font-size: clamp(36px, 3.7vw, 56px);
@@ -160,34 +184,17 @@ h1 {
   letter-spacing: -0.04em;
   font-weight: 800;
 }
-h1 span {
-  display: block;
-  color: var(--ui-primary);
-}
 .hero p {
+  text-wrap: balance;
   margin-top: 20px;
   font-size: 18px;
   line-height: 1.6;
   color: var(--ui-text-muted);
 }
 .access-panel {
-  grid-column: 2;
-  grid-row: 1 / 3;
   display: grid;
-  place-items: center;
-  padding: 96px var(--gutter);
-  background: var(--ui-bg);
-  border-left: 1px solid var(--ui-border);
-}
-.notebook-access {
-  display: grid;
-  gap: 24px;
-  width: min(100%, 380px);
+  gap: 12px;
   text-align: center;
-}
-.notebook-access h2 {
-  font-size: 28px;
-  letter-spacing: -0.02em;
 }
 .small-copy,
 .feature-card p {
@@ -197,101 +204,70 @@ h1 span {
 }
 .feature-grid {
   display: grid;
-  align-content: start;
-  padding: clamp(16px, 4vh, 48px) 0 32px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(24px, 5vh, 64px) 24px;
+  align-items: start;
+  gap: 24px;
+}
+.feature-card p {
+  text-wrap: balance;
 }
 .feature-card h2 {
-  margin: 6px 0;
+  font-weight: 700;
+  margin-bottom: 4px;
   font-size: 16px;
+  line-height: 1.3;
 }
 .skip-link {
   position: absolute;
   top: -80px;
   left: 16px;
-  z-index: 1;
+  z-index: 2;
   padding: 12px;
   background: var(--ui-bg);
 }
 .skip-link:focus {
   top: 12px;
 }
-@media (min-width: 960px) and (max-height: 740px) {
-  .public-header {
-    min-height: 68px;
-  }
-  .hero p {
-    margin-top: 12px;
-    font-size: 16px;
-  }
-  .hero {
-    padding: 104px 0 28px;
-  }
-  h1 {
-    font-size: clamp(36px, min(3.7vw, 6.5vh), 46px);
-  }
+@media (prefers-reduced-motion: no-preference) {
+  .hero,
+  .access-panel,
   .feature-grid {
-    padding-block: 16px 24px;
-    row-gap: 28px;
+    animation: fade-in 350ms ease-out;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (min-width: 1200px) {
+  .feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 36px;
   }
 }
 @media (max-width: 959px) {
   .landing {
-    --gutter: clamp(16px, 5vw, 32px);
+    --content-width: 600px;
   }
   main {
-    display: flex;
-    flex-direction: column;
-    background-size: 100% 100%;
-  }
-  .hero {
-    margin-top: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
   }
   h1 {
-    font-size: clamp(28px, 8.5vw, 48px);
+    font-size: clamp(22px, 6.9vw, 46px);
+    text-wrap: balance;
   }
   .hero p {
     font-size: 16px;
   }
-  .feature-grid {
-    margin-bottom: auto;
-    padding-bottom: 56px;
-  }
-  .feature-card h2 {
-    margin: 4px 0;
-    font-size: 14px;
-    line-height: 1.3;
-    text-wrap: balance;
-  }
   .access-panel {
-    position: sticky;
-    bottom: 0;
-    padding-block: 12px calc(12px + env(safe-area-inset-bottom));
-    border-left: 0;
-    border-top: 1px solid var(--ui-border);
-  }
-  .notebook-access {
     gap: 8px;
   }
-  .notebook-access h2 {
-    display: none;
-  }
-}
-@media (max-width: 767px) {
   .feature-grid {
-    grid-template-columns: 1fr;
-  }
-  .feature-card {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    column-gap: 12px;
-  }
-  .feature-card > :first-child {
-    grid-row: span 2;
+    margin-top: 16px;
   }
   .feature-card h2 {
-    margin: 0 0 4px;
+    font-size: 14px;
   }
 }
 </style>
