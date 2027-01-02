@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { DropdownMenuItem } from "@nuxt/ui";
 import { getErrorStatusCode } from "~/utils/http-error";
 import type { SavedNote } from "#shared/types/note";
 import { assertNavigationSucceeded } from "~/utils/navigation";
@@ -10,7 +11,7 @@ definePageMeta({
 });
 
 const route = useRoute();
-const { location, resetListScroll } = useWorkspace();
+const { categories, location, resetListScroll } = useWorkspace();
 
 const {
   data: note,
@@ -27,15 +28,48 @@ const failure = ref("");
 const deleted = ref(false);
 const toast = useToast();
 
-const { data: categories } = useNuxtData<{
-  items: { id: string; name: string }[];
-}>("workspace-categories");
-
 const categoryName = computed(
   () =>
     categories.value?.items.find((item) => item.id === note.value?.categoryId)
       ?.name ?? "Uncategorized",
 );
+
+const noteActions = computed<DropdownMenuItem[][]>(() => {
+  if (!note.value) return [];
+
+  return [
+    [
+      {
+        label: "Edit",
+        icon: "i-lucide-pencil",
+        disabled: status.value === "pending",
+        onSelect: () => {
+          editing.value = true;
+        },
+      },
+      {
+        label: "Ask AI",
+        icon: "i-lucide-message-circle",
+        to: {
+          path: "/chats/new",
+          query: {
+            category: note.value.categoryId ?? "uncategorized",
+            note: note.value.id,
+          },
+        },
+      },
+    ],
+    [
+      {
+        label: "Delete",
+        icon: "i-lucide-trash-2",
+        color: "error",
+        disabled: busy.value || !!error.value,
+        onSelect: startDeletion,
+      },
+    ],
+  ];
+});
 
 async function cancelEdit(conflicted: boolean) {
   editing.value = false;
@@ -148,40 +182,38 @@ async function remove() {
 <template>
   <div class="note-page">
     <WorkspaceToolbar v-if="!(editing && note)">
-      <template v-if="note">
-        <UButton
-          color="primary"
-          variant="solid"
-          class="min-w-20"
-          :disabled="status === 'pending'"
-          @click="editing = true"
+      <template v-if="note" #details>
+        <WorkspaceContentHeader
+          :category-name="categoryName"
+          :actions="noteActions"
         >
-          Edit
-        </UButton>
-        <UButton
-          :to="{
-            path: '/chats/new',
-            query: {
-              category: note.categoryId ?? 'uncategorized',
-              note: note.id,
-            },
-          }"
-          color="neutral"
-          variant="soft"
-          icon="i-lucide-message-circle"
-          :ui="{ leadingIcon: 'size-4' }"
-        >
-          Ask AI
-        </UButton>
-        <UButton
-          color="neutral"
-          variant="soft"
-          class="min-w-16"
-          :disabled="busy || !!error"
-          @click="startDeletion"
-        >
-          Delete
-        </UButton>
+          <template #title>{{ note.title }}</template>
+          <template #metadata>
+            <span aria-hidden="true">·</span>
+            <span>
+              Created
+              <NuxtTime
+                :datetime="note.createdAt"
+                locale="en-US"
+                month="short"
+                day="numeric"
+              />
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Updated
+              <NuxtTime
+                :datetime="note.updatedAt"
+                locale="en-US"
+                month="short"
+                day="numeric"
+                hour="2-digit"
+                minute="2-digit"
+                hour-cycle="h23"
+              />
+            </span>
+          </template>
+        </WorkspaceContentHeader>
       </template>
     </WorkspaceToolbar>
     <ContentLoading
@@ -236,38 +268,7 @@ async function remove() {
         </template>
       </UAlert>
       <article v-else-if="note" class="note-reader-article">
-        <div class="note-reader-body space-y-6">
-          <p
-            class="note-reader-meta flex flex-wrap items-baseline gap-x-1 text-xs text-dimmed"
-          >
-            <span class="wrap-break-word">{{ categoryName }}</span>
-            <span aria-hidden="true">·</span>
-            <span>
-              Created
-              <NuxtTime
-                :datetime="note.createdAt"
-                locale="en-US"
-                month="short"
-                day="numeric"
-              />
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              Updated
-              <NuxtTime
-                :datetime="note.updatedAt"
-                locale="en-US"
-                month="short"
-                day="numeric"
-                hour="2-digit"
-                minute="2-digit"
-                hour-cycle="h23"
-              />
-            </span>
-          </p>
-          <h1 class="wrap-break-word text-2xl font-semibold">
-            {{ note.title }}
-          </h1>
+        <div class="note-reader-body">
           <MarkdownContent v-if="note.markdown" :content="note.markdown" />
           <p v-else class="text-dimmed">This note is empty.</p>
         </div>
@@ -327,14 +328,11 @@ async function remove() {
 .note-reader {
   overflow-y: auto;
 }
-.note-reader-meta {
-  overflow-wrap: anywhere;
-}
 .note-reader-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 32px;
+  padding: 16px 32px 32px;
 }
 .note-reader-error {
   flex-shrink: 0;

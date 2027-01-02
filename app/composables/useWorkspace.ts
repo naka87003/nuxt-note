@@ -1,4 +1,8 @@
 import type { CategoriesResponse } from "#shared/types/workspace";
+import {
+  sortCategoriesByCount,
+  UNCATEGORIZED_OPTION_VALUE,
+} from "#shared/utils/categories";
 
 export function useWorkspace() {
   const route = useRoute();
@@ -39,6 +43,14 @@ export function useWorkspace() {
     "workspace-categories",
   );
 
+  const categoryOptions = computed(() => [
+    { label: "Uncategorized", value: UNCATEGORIZED_OPTION_VALUE },
+    ...sortCategoriesByCount(categories.value?.items ?? []).map((item) => ({
+      label: item.name,
+      value: item.id,
+    })),
+  ]);
+
   const selectedCategoryName = computed(
     () =>
       categories.value?.items.find((item) => item.id === categoryId.value)
@@ -62,6 +74,8 @@ export function useWorkspace() {
     mode,
     filter,
     categoryId,
+    categories,
+    categoryOptions,
     selectedCategoryName,
     location,
     createLocation,

@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { useEventListener } from "@vueuse/core";
 import type { NoteDraft, SavedNote } from "#shared/types/note";
-import type { CategoriesResponse } from "#shared/types/workspace";
-import { sortCategoriesByCount } from "#shared/utils/categories";
 
 const props = defineProps<{ note?: SavedNote; initialDraft?: NoteDraft }>();
 
@@ -12,7 +10,9 @@ const emit = defineEmits<{
 }>();
 
 const { loggedIn } = useUserSession();
-const { state, categoryId, confirmEdits } = useWorkspace();
+
+const { state, categoryId, categories, categoryOptions, confirmEdits } =
+  useWorkspace();
 
 const {
   title,
@@ -32,23 +32,12 @@ const {
   note: props.note,
   initialDraft: props.initialDraft,
   categoryId: categoryId.value,
+  categories,
   onSaved(note) {
     state.value.editor = { active: false, dirty: false, busy: false };
     emit("saved", note);
   },
 });
-
-const { data: categories } = useNuxtData<CategoriesResponse>(
-  "workspace-categories",
-);
-
-const categoryOptions = computed(() => [
-  { label: "Uncategorized", value: "uncategorized" },
-  ...sortCategoriesByCount(categories.value?.items ?? []).map((item) => ({
-    label: item.name,
-    value: item.id,
-  })),
-]);
 
 async function canLeave() {
   if (!loggedIn.value) return true;

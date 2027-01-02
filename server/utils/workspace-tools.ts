@@ -17,7 +17,7 @@ import {
 import { readOwnedNote, searchOwnedNotes } from "./note-reads";
 import { readOwnedChatPage, searchOwnedChats } from "./chat-reads";
 import {
-  updateOwnedChatCategory,
+  updateOwnedChat,
   updateOwnedChatTitle,
   deleteOwnedChat,
   moveOwnedCategoryChats,
@@ -391,7 +391,7 @@ export function createWorkspaceTools(
       async (input) =>
         result(
           async () => {
-            const chat = await updateOwnedChatCategory(userId, input.id, input);
+            const chat = await updateOwnedChat(userId, input.id, input);
 
             return {
               ...chat,

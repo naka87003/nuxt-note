@@ -34,9 +34,11 @@ async function signOut() {
 
 <template>
   <UDropdownMenu :items="items">
-    <button
+    <UButton
       type="button"
-      class="flex min-h-11 min-w-11 items-center justify-center rounded-md"
+      color="neutral"
+      variant="ghost"
+      class="min-h-11 min-w-11 justify-center p-0"
       aria-label="Open profile menu"
     >
       <UAvatar
@@ -44,7 +46,7 @@ async function signOut() {
         :alt="user?.name ?? 'GitHub user'"
         size="sm"
       />
-    </button>
+    </UButton>
   </UDropdownMenu>
 
   <UModal

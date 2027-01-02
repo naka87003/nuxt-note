@@ -2,10 +2,7 @@
 import { useIntersectionObserver } from "@vueuse/core";
 import { INPUT_LIMITS } from "#shared/utils/input-limits";
 import { groupNotesByUpdatedAt } from "#shared/utils/note-date-groups";
-import type {
-  CategoriesResponse,
-  WorkspaceItem,
-} from "#shared/types/workspace";
+import type { WorkspaceItem } from "#shared/types/workspace";
 
 const props = defineProps<{
   items: WorkspaceItem[];
@@ -22,17 +19,14 @@ const props = defineProps<{
 
 const emit = defineEmits<{ retry: []; loadMore: [] }>();
 
-const { mode, state, location, filter, createLocation } = useWorkspace();
+const { mode, state, location, filter, categories, createLocation } =
+  useWorkspace();
 
 const {
   $activeChatGenerations: activeChatGenerations,
   $displayChatTitle: displayChatTitle,
   $unreadChatIds: unreadChatIds,
 } = useNuxtApp();
-
-const { data: categories } = useNuxtData<CategoriesResponse>(
-  "workspace-categories",
-);
 
 const route = useRoute();
 const searchInput = useTemplateRef("searchInput");

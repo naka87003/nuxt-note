@@ -19,6 +19,12 @@ import type { ChatMessage, Conversation } from "#shared/types/chat";
 
 import type { CategoriesResponse } from "#shared/types/workspace";
 
+import {
+  openWorkspaceActions,
+  selectWorkspaceAction,
+  workspaceAction,
+} from "../helpers/workspace-actions";
+
 const mocks = vi.hoisted(() => ({
   generation: vi.fn(),
   refresh: vi.fn(),
@@ -38,7 +44,7 @@ const reply: ChatMessage = {
   content: "Answer",
   status: "completed",
   replyToId: "question",
-  createdAt: "2026-11-07T00:00:00Z",
+  createdAt: "2026-11-07T00:00:00.000Z",
 };
 
 let conversation: Conversation;
@@ -111,6 +117,7 @@ beforeEach(() => {
 async function mountSession(route?: string) {
   return await mountSuspended(ChatSession, {
     props: { chatId: "chat" },
+    attachTo: document.body,
     ...(route ? { route } : {}),
     global: {
       stubs: {
@@ -122,6 +129,35 @@ async function mountSession(route?: string) {
       },
     },
   });
+}
+
+function newChatFixture() {
+  flow.persisted.value = false;
+  mocks.refresh.mockImplementation(() => async () => null);
+  useUserSession().session.value = {
+    id: "test-session",
+    user: {
+      id: "owner",
+      githubLogin: "fixture",
+      name: "Fixture",
+      avatarUrl: "",
+    },
+  };
+
+  const { data: categories } = useNuxtData<CategoriesResponse>(
+    "workspace-categories",
+  );
+
+  const snapshot: CategoriesResponse = {
+    items: [
+      { id: "work", name: "Work", _count: { notes: 0, chats: 0 } },
+      { id: "personal", name: "Personal", _count: { notes: 0, chats: 0 } },
+    ],
+    totals: { notes: 0, chats: 0 },
+    uncategorized: { notes: 0, chats: 0 },
+  };
+
+  return { categories, snapshot };
 }
 
 describe("ChatSession", () => {
@@ -242,10 +278,7 @@ describe("ChatSession", () => {
     const refresh = vi.fn();
     useNuxtApp().hooks.hookOnce("app:data:refresh", refresh);
 
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "Delete")!
-      .trigger("click");
+    await selectWorkspaceAction(wrapper, "Delete");
     await wrapper
       .get('[role="dialog"]')
       .findAll("button")
@@ -286,48 +319,80 @@ describe("ChatSession", () => {
     expect(wrapper.find("textarea").exists()).toBe(true);
   });
 
-  it("prefills a new chat with a Note link and waits for the user's question", async () => {
-    flow.persisted.value = false;
-    mocks.refresh.mockImplementation(() => async () => null);
+  it.each([
+    { selected: "personal", deleted: "work", expected: "personal" },
+    { selected: "personal", deleted: "personal", expected: null },
+    { selected: "uncategorized", deleted: "work", expected: null },
+  ])(
+    "keeps the Note link and saves in $expected after deleting $deleted with $selected selected",
+    async ({ selected, deleted, expected }) => {
+      const link = "https://example.com/notes/note-1\n\n";
+      const { categories, snapshot } = newChatFixture();
 
-    useUserSession().session.value = {
-      id: "test-session",
-      user: {
-        id: "owner",
-        githubLogin: "fixture",
-        name: "Fixture",
-        avatarUrl: "",
-      },
-    };
+      categories.value = snapshot;
 
-    const link = "https://example.com/notes/note-1\n\n";
+      const wrapper = await mountSuspended(ChatSession, {
+        route: "/chats/new?category=work",
+        props: { chatId: "", initialDraft: link },
+      });
 
-    const { data: categories } = useNuxtData<CategoriesResponse>(
-      "workspace-categories",
-    );
+      const toolbar = wrapper.get(".workspace-toolbar");
+      expect(toolbar.text()).not.toContain("Work");
 
-    categories.value = {
-      items: [{ id: "work", name: "Work", _count: { notes: 0, chats: 0 } }],
-      totals: { notes: 0, chats: 0 },
-      uncategorized: { notes: 0, chats: 0 },
-    };
+      const select = wrapper
+        .get(".workspace-toolbar + .new-chat-fields")
+        .getComponent({ name: "USelect" });
 
-    const wrapper = await mountSuspended(ChatSession, {
-      route: "/chats/new?category=work",
-      props: { chatId: "", initialDraft: link },
-    });
+      expect(select.props("modelValue")).toBe("work");
+      expect(wrapper.get("textarea").element.value).toBe(link);
+      expect(flow.send).not.toHaveBeenCalled();
+      expect(request).not.toHaveBeenCalled();
 
-    const toolbar = wrapper.get(".workspace-toolbar");
-    expect(toolbar.get('[aria-label="Category: Work"]').text()).toBe("Work");
-    expect(wrapper.get("textarea").element.value).toBe(link);
-    expect(flow.send).not.toHaveBeenCalled();
-    expect(request).not.toHaveBeenCalled();
+      await wrapper.get("textarea").setValue(`${link}要約してください`);
+      select.vm.$emit("update:modelValue", selected);
 
-    await wrapper.get("textarea").setValue(`${link}要約してください`);
-    await wrapper.get("form").trigger("submit");
-    expect(flow.draft.value).toBe(`${link}要約してください`);
-    expect(flow.send).toHaveBeenCalledTimes(1);
-  });
+      if (deleted === "work") {
+        await useRouter().replace("/chats/new?category=uncategorized");
+      }
+
+      categories.value = {
+        ...categories.value,
+        items: categories.value.items.filter((item) => item.id !== deleted),
+      };
+      await nextTick();
+
+      expect(select.props("modelValue")).toBe(expected ?? "uncategorized");
+      await wrapper.get("form").trigger("submit");
+      expect(flow.draft.value).toBe(`${link}要約してください`);
+      expect(flow.send).toHaveBeenCalledTimes(1);
+      expect(mocks.generation.mock.calls[0]![2].categoryId()).toBe(expected);
+    },
+  );
+
+  it.each([true, false])(
+    "uses Uncategorized for a stale New Chat link (categories cached: %s)",
+    async (cached) => {
+      const { categories, snapshot } = newChatFixture();
+
+      if (cached) categories.value = snapshot;
+
+      const wrapper = await mountSuspended(ChatSession, {
+        route: "/chats/new?category=removed",
+        props: { chatId: "" },
+      });
+
+      const select = wrapper.getComponent({ name: "USelect" });
+
+      if (!cached) {
+        expect(select.props("modelValue")).toBe("removed");
+        categories.value = snapshot;
+        await nextTick();
+      }
+
+      expect(select.props("modelValue")).toBe("uncategorized");
+      expect(mocks.generation.mock.calls[0]![2].categoryId()).toBeNull();
+    },
+  );
 
   it("does not inject a Note link into an existing conversation", async () => {
     const wrapper = await mountSuspended(ChatSession, {
@@ -359,7 +424,7 @@ describe("ChatSession", () => {
     const wrapper = await mountSession();
     await flushPromises();
     const pane = wrapper.get(".chat-messages").element;
-    const content = wrapper.get(".chat-inner").element;
+    const content = wrapper.get(".chat-messages .chat-inner").element;
     let height = 1000;
     let top = 0;
     Object.defineProperties(pane, {
@@ -467,14 +532,15 @@ describe("ChatSession", () => {
     expect(wrapper.getComponent(ChatComposer).props("busy")).toBe(true);
     expect(wrapper.get("textarea").attributes("disabled")).toBeDefined();
 
-    for (const label of ["Generate draft", "Delete"]) {
+    const menu = await openWorkspaceActions(wrapper);
+
+    for (const label of ["Edit", "Generate draft", "Delete"]) {
       expect(
-        wrapper
-          .findAll("button")
-          .find((button) => button.text() === label)!
-          .attributes("disabled"),
+        workspaceAction(menu, label).attributes("data-disabled"),
       ).toBeDefined();
     }
+
+    await menu.trigger("keydown", { key: "Escape" });
 
     expect(wrapper.findComponent({ name: "ChatProgressLabel" }).exists()).toBe(
       true,
@@ -524,10 +590,7 @@ describe("ChatSession", () => {
 
   it("requires confirmation before requesting an AI note", async () => {
     const wrapper = await mountSession();
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "Generate draft")!
-      .trigger("click");
+    await selectWorkspaceAction(wrapper, "Generate draft");
     expect(wrapper.get('[role="dialog"]').text()).toContain(
       "Generate a draft from this chat?",
     );
@@ -543,10 +606,7 @@ describe("ChatSession", () => {
   it("prevents dismissing or submitting the note dialog again while generating", async () => {
     request.mockReturnValue(new Promise(() => {}));
     const wrapper = await mountSession();
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "Generate draft")!
-      .trigger("click");
+    await selectWorkspaceAction(wrapper, "Generate draft");
     await wrapper
       .findAll("button")
       .find((button) => button.text() === "Generate")!
@@ -627,8 +687,45 @@ describe("Chat category synchronization", () => {
   it("preserves All chats when opening a categorized chat", async () => {
     const { wrapper } = await categorySession("all");
 
-    expect(wrapper.find('[aria-label="Category: Work"]').exists()).toBe(true);
+    const header = wrapper
+      .get("header.workspace-toolbar")
+      .get(".workspace-content-header");
+
+    const meta = header.get("h1 + .workspace-content-meta");
+    expect(header.get("h1").text()).toBe("Conversation");
+    expect(
+      wrapper
+        .get(".chat-messages")
+        .find("h1, .workspace-content-meta")
+        .exists(),
+    ).toBe(false);
+    expect(meta.text()).toMatch(/^Work\s*·\s*Last message /);
+    expect(meta.get("time").attributes("datetime")).toBe(reply.createdAt);
     expect(useRouter().currentRoute.value.query.category).toBe("all");
+  });
+
+  it("updates the timestamp when the next message becomes visible", async () => {
+    const { wrapper, chat } = await categorySession();
+
+    const nextMessage = {
+      ...reply,
+      id: "next-reply",
+      createdAt: "2026-12-31T22:46:00.000Z",
+      content: "",
+      status: "generating" as const,
+    };
+
+    chat.value!.messages.push(nextMessage);
+    await nextTick();
+
+    const timestamp = () =>
+      wrapper.get(".workspace-content-meta time").attributes("datetime");
+
+    expect(timestamp()).toBe(reply.createdAt);
+
+    chat.value!.messages.at(-1)!.content = "Next answer";
+    await nextTick();
+    expect(timestamp()).toBe(nextMessage.createdAt);
   });
 
   it("preserves All chats when the open chat changes category in the background", async () => {
@@ -644,12 +741,8 @@ describe("Chat category synchronization", () => {
   it("preserves All chats when saving the chat's current category", async () => {
     const { wrapper } = await categorySession("all");
 
-    await wrapper.get('[aria-label="Category: Work"]').trigger("click");
-    await wrapper
-      .get('[role="dialog"]')
-      .findAll("button")
-      .find((button) => button.text() === "Save")!
-      .trigger("click");
+    await selectWorkspaceAction(wrapper, "Edit");
+    await wrapper.get('[role="dialog"]').get("form").trigger("submit");
     await flushPromises();
 
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
@@ -657,21 +750,79 @@ describe("Chat category synchronization", () => {
     expect(useRouter().currentRoute.value.query.category).toBe("all");
   });
 
+  it("renames a chat without changing its category or clearing the message draft", async () => {
+    const { wrapper } = await categorySession("all");
+    const refresh = vi.fn();
+    useNuxtApp().hooks.hookOnce("app:data:refresh", refresh);
+    request.mockResolvedValueOnce({ title: "New title", categoryId: "work" });
+    await wrapper.get("textarea").setValue("Unsent question");
+
+    await selectWorkspaceAction(wrapper, "Edit");
+    const dialog = wrapper.get('[role="dialog"]');
+    const input = dialog.get("input");
+    expect(input.element.value).toBe("Conversation");
+
+    await input.setValue("   ");
+    expect(
+      dialog.get('button[type="submit"]').attributes("disabled"),
+    ).toBeDefined();
+    await dialog.get("form").trigger("submit");
+    expect(request).not.toHaveBeenCalled();
+
+    await input.setValue("  New title  ");
+    const form = dialog.get("form");
+    expect(dialog.get('button[type="submit"]').attributes("form")).toBe(
+      form.attributes("id"),
+    );
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(request).toHaveBeenCalledExactlyOnceWith("/api/chats/chat", {
+      method: "PATCH",
+      body: { title: "New title" },
+    });
+    expect(wrapper.get("h1").text()).toBe("New title");
+    expect(wrapper.get(".workspace-content-meta").text()).toContain("Work");
+    expect(wrapper.get("textarea").element.value).toBe("Unsent question");
+    expect(useRouter().currentRoute.value.query.category).toBe("all");
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(["workspace-list"]);
+  });
+
+  it("preserves the edit draft during background updates and resets it on reopen", async () => {
+    const { wrapper, chat } = await categorySession("all");
+    await selectWorkspaceAction(wrapper, "Edit");
+
+    const dialog = wrapper.get('[role="dialog"]');
+    const input = dialog.get("input");
+    await input.setValue("Unsaved title");
+    chat.value!.title = "Updated elsewhere";
+    await nextTick();
+    expect(input.element.value).toBe("Unsaved title");
+
+    await dialog
+      .findAll("button")
+      .find((button) => button.text() === "Cancel")!
+      .trigger("click");
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+
+    await selectWorkspaceAction(wrapper, "Edit");
+    expect(wrapper.get('[role="dialog"]').get("input").element.value).toBe(
+      "Updated elsewhere",
+    );
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it("switches from All chats to the category explicitly assigned to the chat", async () => {
     const { wrapper, load } = await categorySession("all");
     const refresh = vi.fn();
     useNuxtApp().hooks.hookOnce("app:data:refresh", refresh);
 
-    await wrapper.get('[aria-label="Category: Work"]').trigger("click");
+    await selectWorkspaceAction(wrapper, "Edit");
     wrapper
       .getComponent({ name: "USelect" })
       .vm.$emit("update:modelValue", "uncategorized");
     await nextTick();
-    await wrapper
-      .get('[role="dialog"]')
-      .findAll("button")
-      .find((button) => button.text() === "Save")!
-      .trigger("click");
+    await wrapper.get('[role="dialog"]').get("form").trigger("submit");
 
     expect(request).toHaveBeenCalledExactlyOnceWith("/api/chats/chat", {
       method: "PATCH",
@@ -682,9 +833,9 @@ describe("Chat category synchronization", () => {
         "uncategorized",
       ),
     );
-    expect(
-      wrapper.find('[aria-label="Category: Uncategorized"]').exists(),
-    ).toBe(true);
+    expect(wrapper.get(".workspace-content-meta").text()).toContain(
+      "Uncategorized",
+    );
     expect(refresh).toHaveBeenCalledExactlyOnceWith([
       "workspace-list",
       "workspace-categories",
@@ -696,22 +847,61 @@ describe("Chat category synchronization", () => {
     const { wrapper } = await categorySession("all");
     request.mockRejectedValueOnce(new Error("Save failed"));
 
-    await wrapper.get('[aria-label="Category: Work"]').trigger("click");
+    await selectWorkspaceAction(wrapper, "Edit");
     wrapper
       .getComponent({ name: "USelect" })
       .vm.$emit("update:modelValue", "uncategorized");
     await nextTick();
     const dialog = wrapper.get('[role="dialog"]');
-    await dialog
-      .findAll("button")
-      .find((button) => button.text() === "Save")!
-      .trigger("click");
+    await dialog.get("form").trigger("submit");
     await flushPromises();
 
-    expect(dialog.text()).toContain("Could not change the category.");
+    expect(dialog.text()).toContain("Could not save the chat.");
     expect(dialog.find("button[disabled]").exists()).toBe(false);
-    expect(wrapper.find('[aria-label="Category: Work"]').exists()).toBe(true);
+    expect(wrapper.get(".workspace-content-meta").text()).toContain("Work");
     expect(useRouter().currentRoute.value.query.category).toBe("all");
+  });
+
+  it("explains a deleted category and keeps the title for retrying the edit", async () => {
+    const { wrapper, categories } = await categorySession("all");
+
+    categories.value = {
+      ...categories.value!,
+      items: [
+        ...categories.value!.items,
+        { id: "removed", name: "Temporary", _count: { notes: 0, chats: 0 } },
+      ],
+    };
+    request
+      .mockRejectedValueOnce({
+        statusCode: 404,
+        data: { statusMessage: "Category not found" },
+      })
+      .mockResolvedValueOnce({ title: "Edited title", categoryId: null });
+
+    await selectWorkspaceAction(wrapper, "Edit");
+    const dialog = wrapper.get('[role="dialog"]');
+    const input = dialog.get("input");
+    const select = dialog.getComponent({ name: "USelect" });
+    await input.setValue("Edited title");
+    select.vm.$emit("update:modelValue", "removed");
+    await dialog.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(dialog.get('[role="alert"]').text()).toContain(
+      "Choose another category or select Uncategorized",
+    );
+    expect(input.element.value).toBe("Edited title");
+
+    select.vm.$emit("update:modelValue", "uncategorized");
+    await dialog.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(request).toHaveBeenNthCalledWith(2, "/api/chats/chat", {
+      method: "PATCH",
+      body: { title: "Edited title", categoryId: null },
+    });
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
   });
 
   it.each(["navigation is cancelled", "refresh rejects"])(
@@ -733,25 +923,21 @@ describe("Chat category synchronization", () => {
       useNuxtApp().hooks.hookOnce("app:data:refresh", refresh);
 
       try {
-        await wrapper.get('[aria-label="Category: Work"]').trigger("click");
+        await selectWorkspaceAction(wrapper, "Edit");
         wrapper
           .getComponent({ name: "USelect" })
           .vm.$emit("update:modelValue", "uncategorized");
         await nextTick();
-        await wrapper
-          .get('[role="dialog"]')
-          .findAll("button")
-          .find((button) => button.text() === "Save")!
-          .trigger("click");
+        await wrapper.get('[role="dialog"]').get("form").trigger("submit");
         await flushPromises();
 
         expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
-        expect(
-          wrapper.find('[aria-label="Category: Uncategorized"]').exists(),
-        ).toBe(true);
+        expect(wrapper.get(".workspace-content-meta").text()).toContain(
+          "Uncategorized",
+        );
         await vi.waitFor(() =>
           expect(wrapper.text()).toContain(
-            "The category was saved, but the view could not be refreshed.",
+            "The chat was saved, but the view could not be refreshed.",
           ),
         );
         expect(request).toHaveBeenCalledOnce();

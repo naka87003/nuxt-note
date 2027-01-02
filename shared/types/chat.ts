@@ -13,6 +13,11 @@ export interface Conversation {
   messages: ChatMessage[];
 }
 
+export interface ChatDetailsUpdate {
+  title?: string;
+  categoryId?: string | null;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";

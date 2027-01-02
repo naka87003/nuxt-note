@@ -10,28 +10,19 @@ const props = defineProps<{
   autofocus?: boolean;
 }>();
 
-const textarea = ref<HTMLTextAreaElement>();
-
-function resize() {
-  if (!textarea.value) return;
-  textarea.value.style.height = "auto";
-  textarea.value.style.height = `${Math.max(24, Math.min(textarea.value.scrollHeight, 160))}px`;
-}
+const textarea = useTemplateRef("textarea");
 
 function focusInput() {
-  if (!props.busy && !props.disabled) textarea.value?.focus();
+  if (!props.busy && !props.disabled) textarea.value?.textareaRef?.focus();
 }
 
 onMounted(() => {
-  resize();
-
   if (props.autofocus) {
     focusInput();
-    textarea.value?.setSelectionRange(value.value.length, value.value.length);
+    const end = value.value.length;
+    textarea.value?.textareaRef?.setSelectionRange(end, end);
   }
 });
-
-watch(value, resize, { flush: "post" });
 
 const emit = defineEmits<{ send: []; stop: [] }>();
 
@@ -56,12 +47,19 @@ function keydown(event: KeyboardEvent) {
 </script>
 <template>
   <form class="chat-composer" @click.self="focusInput" @submit.prevent="send">
-    <textarea
+    <UTextarea
       ref="textarea"
       v-model="value"
       :disabled="busy || disabled"
-      rows="1"
+      variant="none"
+      autoresize
+      :rows="1"
+      :maxrows="7"
       :maxlength="INPUT_LIMITS.chatMessage"
+      class="min-w-0 flex-1"
+      :ui="{
+        base: 'min-h-6 max-h-40 overflow-y-auto p-0 text-base/6 text-default max-md:min-h-11 max-md:py-2.5',
+      }"
       aria-label="Message"
       placeholder="Ask anything…"
       @keydown="keydown"
@@ -101,18 +99,6 @@ function keydown(event: KeyboardEvent) {
   border-radius: 28.8px;
   background: var(--ui-bg);
 }
-.chat-composer textarea {
-  width: 100%;
-  min-width: 0;
-  min-height: 24px;
-  line-height: 24px;
-  resize: none;
-  outline: none;
-  background: transparent;
-  max-height: 160px;
-  overflow-y: auto;
-  font-size: 16px;
-}
 .chat-send {
   flex-shrink: 0;
   justify-content: center;
@@ -128,10 +114,6 @@ function keydown(event: KeyboardEvent) {
   }
   .chat-composer {
     padding-block: 6px;
-  }
-  .chat-composer textarea {
-    min-height: 44px;
-    padding-block: 10px;
   }
 }
 </style>

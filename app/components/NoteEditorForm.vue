@@ -172,7 +172,7 @@ const visibleView = computed({
       :description="failure"
       color="error"
       role="alert"
-      class="m-4"
+      class="m-4 w-auto shrink-0"
     />
     <UAlert
       v-if="overLimit"
@@ -180,7 +180,7 @@ const visibleView = computed({
       title="This note exceeds the character limit"
       :description="`Shorten the title to ${INPUT_LIMITS.noteTitle} characters and the body to ${INPUT_LIMITS.noteBody.toLocaleString('en-US')} characters before saving. Your existing content has been preserved.`"
       role="alert"
-      class="m-4"
+      class="m-4 w-auto shrink-0"
     />
     <div class="note-editor-fields">
       <UFormField
@@ -277,7 +277,7 @@ const visibleView = computed({
   grid-template-columns: minmax(0, 1fr);
   align-items: end;
   gap: 12px;
-  padding: 24px 32px;
+  padding: 16px 32px;
 }
 .note-view-tabs {
   flex-shrink: 0;

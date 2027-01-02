@@ -219,7 +219,6 @@ describe("chat ownership and category assignment", () => {
       mocks.body.mockResolvedValue({
         categoryId,
         userId: other,
-        title: "ignored",
         messages: [],
       });
       await assignChat(event);
@@ -228,6 +227,35 @@ describe("chat ownership and category assignment", () => {
         data: { categoryId },
         select: { id: true, title: true, categoryId: true, updatedAt: true },
       });
+    },
+  );
+
+  it.each([{}, { categoryId: null }])(
+    "saves a trimmed title with the supplied category fields: %j",
+    async (category) => {
+      mocks.chat.findFirst.mockResolvedValue({ id: "item" });
+      mocks.body.mockResolvedValue({ title: "  Renamed chat  ", ...category });
+
+      await assignChat(event);
+
+      expect(mocks.chat.update).toHaveBeenCalledExactlyOnceWith({
+        where: { id: "item", userId: owner },
+        data: { title: "Renamed chat", ...category },
+        select: { id: true, title: true, categoryId: true, updatedAt: true },
+      });
+    },
+  );
+
+  it.each([" ", "🙂".repeat(81)])(
+    "rejects an invalid title before changing the chat category: %j",
+    async (title) => {
+      mocks.chat.findFirst.mockResolvedValue({ id: "item" });
+      mocks.body.mockResolvedValue({ title, categoryId: null });
+
+      await expect(assignChat(event)).rejects.toMatchObject({
+        statusCode: 400,
+      });
+      expect(mocks.chat.update).not.toHaveBeenCalled();
     },
   );
 

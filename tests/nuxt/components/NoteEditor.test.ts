@@ -5,12 +5,14 @@ import {
   clearNuxtData,
   clearNuxtState,
   useNuxtApp,
+  useNuxtData,
   useUserSession,
 } from "#imports";
 import NoteEditor from "~/components/NoteEditor.vue";
 import NoteEditorForm from "~/components/NoteEditorForm.vue";
 import { defineComponent } from "vue";
 import { INPUT_LIMITS } from "#shared/utils/input-limits";
+import type { CategoriesResponse } from "#shared/types/workspace";
 
 import { useNoteEditor } from "~/composables/useNoteEditor";
 import { mountComposable } from "../helpers/mount-composable";
@@ -161,6 +163,62 @@ describe("NoteEditor", () => {
     expect(request).toHaveBeenCalledTimes(2);
     expect(wrapper.emitted("saved")).toHaveLength(1);
   });
+
+  it.each([
+    {
+      selected: "work",
+      title: "Original",
+      expected: "uncategorized",
+      dirty: false,
+    },
+    {
+      selected: "work",
+      title: "Changed",
+      expected: "uncategorized",
+      dirty: true,
+    },
+    {
+      selected: "personal",
+      title: "Changed",
+      expected: "personal",
+      dirty: true,
+    },
+  ])(
+    "updates the category after deleting Work when $selected is selected and keeps the title ($title)",
+    async ({ selected, title, expected, dirty }) => {
+      const { data: categories } = useNuxtData<CategoriesResponse>(
+        "workspace-categories",
+      );
+
+      categories.value = {
+        items: [
+          { id: "work", name: "Work", _count: { notes: 1, chats: 0 } },
+          { id: "personal", name: "Personal", _count: { notes: 0, chats: 0 } },
+        ],
+        totals: { notes: 1, chats: 0 },
+        uncategorized: { notes: 0, chats: 0 },
+      };
+
+      const wrapper = await mountSuspended(NoteEditor, {
+        props: { note: { ...savedNote, categoryId: "work" } },
+      });
+
+      await edit(wrapper, title);
+      const form = wrapper.getComponent(NoteEditorForm);
+      form.vm.$emit("update:category", selected);
+      categories.value = {
+        ...categories.value,
+        items: categories.value.items.filter((item) => item.id !== "work"),
+      };
+      await flushPromises();
+
+      expect(form.props("category")).toBe(expected);
+      expect(form.props("title")).toBe(title);
+      expect(form.props("markdown")).toBe(savedNote.markdown);
+      expect(form.props("dirty")).toBe(dirty);
+      expect(request).not.toHaveBeenCalled();
+    },
+  );
 
   it("does not replace a local draft when the saved note refreshes", async () => {
     const wrapper = await mountSuspended(NoteEditor, {

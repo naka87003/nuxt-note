@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { useResizeObserver } from "@vueuse/core";
-import type { Conversation } from "#shared/types/chat";
-import type { CategoriesResponse } from "#shared/types/workspace";
-import { sortCategoriesByCount } from "#shared/utils/categories";
+import type { DropdownMenuItem } from "@nuxt/ui";
+import type { ChatDetailsUpdate, Conversation } from "#shared/types/chat";
+import {
+  categoryIdToOptionValue,
+  categoryOptionValueToId,
+  UNCATEGORIZED_OPTION_VALUE,
+} from "#shared/utils/categories";
+import { getErrorStatusMessage } from "~/utils/http-error";
 import { assertNavigationSucceeded } from "~/utils/navigation";
 
 const props = defineProps<{ chatId: string; initialDraft?: string }>();
@@ -11,10 +15,44 @@ const activeId = ref(props.chatId);
 const navigationFailure = ref("");
 
 const route = useRoute();
-const { $displayChatTitle: displayChatTitle } = useNuxtApp();
 
-const { filter, location, categoryId, selectedCategoryName, resetListScroll } =
-  useWorkspace();
+const {
+  $displayChatTitle: displayChatTitle,
+  $generatedChatTitles: generatedChatTitles,
+} = useNuxtApp();
+
+const {
+  filter,
+  location,
+  categoryId,
+  categories,
+  categoryOptions,
+  resetListScroll,
+} = useWorkspace();
+
+const initialCategoryId = categoryId.value;
+
+const { category: newChatCategory } = useCategorySelection(
+  initialCategoryId,
+  categories,
+);
+
+if (!props.chatId && initialCategoryId !== null) {
+  watch(
+    () => categories.value?.items,
+    (items) => {
+      if (
+        !activeId.value &&
+        items &&
+        newChatCategory.value === initialCategoryId &&
+        !items.some((item) => item.id === initialCategoryId)
+      ) {
+        newChatCategory.value = UNCATEGORIZED_OPTION_VALUE;
+      }
+    },
+    { immediate: !!categories.value, once: true },
+  );
+}
 
 const chat = ref<Conversation | null>(null);
 
@@ -39,7 +77,7 @@ const {
   props.chatId
     ? undefined
     : {
-        categoryId: () => categoryId.value,
+        categoryId: () => categoryOptionValueToId(newChatCategory.value),
         onCreated(created) {
           activeId.value = created.id;
           emit("created", created.id);
@@ -102,97 +140,30 @@ const visibleMessages = computed(() =>
   ),
 );
 
+const lastMessageAt = computed(() => visibleMessages.value?.at(-1)?.createdAt);
+
 function messageClass(role: string) {
   return role === "user" ? "chat-user-message" : "chat-assistant-message";
 }
 
-const messagePane = ref<HTMLElement>();
-const messageContent = ref<HTMLElement>();
-const followBottom = ref(true);
-const hasNewMessages = ref(false);
-let lastScrollTop = 0;
-
-function scrollToBottom() {
-  const pane = messagePane.value;
-  if (!pane) return;
-  followBottom.value = true;
-  hasNewMessages.value = false;
-  pane.scrollTop = pane.scrollHeight;
-  lastScrollTop = pane.scrollTop;
-}
-
-watch(
-  [messagePane, messageContent],
-  ([pane, content]) => {
-    if (!pane || !content) return;
-    scrollToBottom();
-  },
-  { flush: "post" },
-);
-// Comark can change the content height after the message's nextTick.
-useResizeObserver([messagePane, messageContent], () => {
-  if (followBottom.value) scrollToBottom();
-  else onScroll();
-});
-
-watch(
-  () => new Map(chat.value?.messages.map((m) => [m.id, m.content])),
-  async (messages, previous) => {
-    if (
-      !followBottom.value &&
-      [...messages].some(
-        ([id, content]) => content.trim() && content !== previous?.get(id),
-      )
-    ) {
-      hasNewMessages.value = true;
-    }
-
-    await nextTick();
-    if (followBottom.value) scrollToBottom();
-  },
-);
-
-watch(showProgressLabel, async () => {
-  await nextTick();
-  if (followBottom.value) scrollToBottom();
-});
-
-function onScroll() {
-  const pane = messagePane.value;
-
-  if (pane) {
-    const atBottom =
-      pane.scrollHeight - pane.scrollTop - pane.clientHeight < 80;
-
-    if (atBottom) followBottom.value = true;
-    else if (pane.scrollTop < lastScrollTop) followBottom.value = false;
-    lastScrollTop = pane.scrollTop;
-    if (followBottom.value) hasNewMessages.value = false;
-  }
-}
-
-const { data: categories } = useNuxtData<CategoriesResponse>(
-  "workspace-categories",
-);
-
-const categoryOptions = computed(() => [
-  { label: "Uncategorized", value: "uncategorized" },
-  ...sortCategoriesByCount(categories.value?.items ?? []).map((item) => ({
-    label: item.name,
-    value: item.id,
-  })),
-]);
+const {
+  messagePane,
+  messageContent,
+  followBottom,
+  hasNewMessages,
+  scrollToBottom,
+  onScroll,
+} = useChatScroll(() => chat.value?.messages, showProgressLabel);
 
 const categoryName = computed(
   () =>
     categoryOptions.value.find(
-      (item) => item.value === (chat.value?.categoryId ?? "uncategorized"),
+      (item) => item.value === categoryIdToOptionValue(chat.value?.categoryId),
     )?.label ?? "Uncategorized",
 );
 
-const assignment = ref(false);
+const editing = ref(false);
 const deletion = ref(false);
-const target = ref("uncategorized");
 const busy = ref(false);
 const failure = ref("");
 const noteHandoff = useNoteDraftHandoff();
@@ -224,6 +195,36 @@ const canCreateNote = computed(
         m.role === "assistant" && m.status === "completed" && m.content.trim(),
     ),
 );
+
+const chatActions = computed<DropdownMenuItem[][]>(() => {
+  const disabled = generating.value || creatingNote.value || !persisted.value;
+
+  return [
+    [
+      {
+        label: "Edit",
+        icon: "i-lucide-pencil",
+        disabled: busy.value || disabled,
+        onSelect: startEditing,
+      },
+      {
+        label: "Generate draft",
+        icon: "i-lucide-file-text",
+        disabled: !canCreateNote.value,
+        onSelect: confirmNote,
+      },
+    ],
+    [
+      {
+        label: "Delete",
+        icon: "i-lucide-trash-2",
+        color: "error",
+        disabled,
+        onSelect: startDeletion,
+      },
+    ],
+  ];
+});
 
 watch(
   [() => chat.value?.id, () => chat.value?.categoryId],
@@ -268,22 +269,21 @@ watch(
   },
 );
 
-function assign() {
-  target.value = chat.value?.categoryId ?? "uncategorized";
+function startEditing() {
   failure.value = "";
-  assignment.value = true;
+  editing.value = true;
 }
 
-async function saveCategory() {
-  if (busy.value || !chat.value) return;
+function startDeletion() {
+  failure.value = "";
+  deletion.value = true;
+}
 
-  const categoryId = target.value === "uncategorized" ? null : target.value;
+async function saveChat(changes: ChatDetailsUpdate) {
+  if (busy.value || generating.value || !chat.value) return;
 
-  if (categoryId === (chat.value.categoryId ?? null)) {
-    assignment.value = false;
-
-    return;
-  }
+  const titleChanged = changes.title !== undefined;
+  const categoryChanged = changes.categoryId !== undefined;
 
   busy.value = true;
   failure.value = "";
@@ -292,24 +292,33 @@ async function saveCategory() {
   let result;
 
   try {
-    result = await $fetch<{ categoryId: string | null }>(`/api/chats/${id}`, {
+    result = await $fetch<{
+      title: string | null;
+      categoryId: string | null;
+    }>(`/api/chats/${id}`, {
       method: "PATCH",
-      body: { categoryId },
+      body: changes,
     });
-  } catch {
-    failure.value = "Could not change the category. Please try again.";
+  } catch (error) {
+    failure.value =
+      getErrorStatusMessage(error) === "Category not found"
+        ? "The selected category is no longer available. Choose another category or select Uncategorized, then save again."
+        : "Could not save the chat. Please try again.";
     busy.value = false;
 
     return;
   }
 
-  assignment.value = false;
+  editing.value = false;
 
-  if (chat.value?.id === id) chat.value.categoryId = result.categoryId;
+  if (chat.value?.id === id) {
+    if (titleChanged) chat.value.title = result.title;
+    if (categoryChanged) chat.value.categoryId = result.categoryId;
+  }
 
   try {
     try {
-      if (route.path === `/chats/${id}`) {
+      if (categoryChanged && route.path === `/chats/${id}`) {
         assertNavigationSucceeded(
           await navigateTo(
             location(route.path, result.categoryId ?? "uncategorized"),
@@ -320,13 +329,17 @@ async function saveCategory() {
         );
       }
     } finally {
-      await refreshNuxtData(["workspace-list", "workspace-categories"]);
+      await refreshNuxtData(
+        categoryChanged
+          ? ["workspace-list", "workspace-categories"]
+          : ["workspace-list"],
+      );
     }
 
     resetListScroll();
   } catch {
     navigationFailure.value =
-      "The category was saved, but the view could not be refreshed. Reload to see the latest category.";
+      "The chat was saved, but the view could not be refreshed. Reload to see the latest details.";
   } finally {
     busy.value = false;
   }
@@ -354,57 +367,33 @@ async function remove() {
 <template>
   <div class="chat-page">
     <WorkspaceToolbar>
-      <template v-if="chat">
-        <UButton
-          color="primary"
-          variant="solid"
-          class="min-w-20 shrink-0"
-          :disabled="!canCreateNote"
-          @click="confirmNote"
+      <template v-if="chat" #details>
+        <WorkspaceContentHeader
+          :category-name="categoryName"
+          :actions="chatActions"
         >
-          Generate draft
-        </UButton>
-        <div class="chat-secondary-actions">
-          <UButton
-            color="neutral"
-            variant="soft"
-            class="chat-category-action"
-            :title="`Category: ${categoryName}`"
-            :aria-label="`Category: ${categoryName}`"
-            :disabled="generating || creatingNote || !persisted"
-            @click="assign"
-          >
-            <span class="truncate">
-              <span class="chat-category-prefix">Category: </span>
-              {{ categoryName }}
-            </span>
-          </UButton>
-          <UButton
-            color="neutral"
-            variant="soft"
-            class="min-w-16"
-            :disabled="generating || creatingNote || !persisted"
-            @click="
-              failure = '';
-              deletion = true;
-            "
-          >
-            Delete
-          </UButton>
-        </div>
+          <template #title>
+            <TypewriterText :text="displayChatTitle(chat)" />
+          </template>
+          <template #metadata>
+            <template v-if="lastMessageAt">
+              <span aria-hidden="true">·</span>
+              <span>
+                Last message
+                <NuxtTime
+                  :datetime="lastMessageAt"
+                  locale="en-US"
+                  month="short"
+                  day="numeric"
+                  hour="2-digit"
+                  minute="2-digit"
+                  hour-cycle="h23"
+                />
+              </span>
+            </template>
+          </template>
+        </WorkspaceContentHeader>
       </template>
-      <UBadge
-        v-else-if="!chatId && !error && selectedCategoryName"
-        color="neutral"
-        variant="outline"
-        icon="i-lucide-folder"
-        class="new-chat-category"
-        :title="selectedCategoryName"
-        :aria-label="`Category: ${selectedCategoryName}`"
-        :ui="{ leadingIcon: 'size-4 shrink-0 text-dimmed' }"
-      >
-        <span class="min-w-0 truncate">{{ selectedCategoryName }}</span>
-      </UBadge>
     </WorkspaceToolbar>
     <ContentLoading
       v-if="!chat && chatId && (status === 'idle' || status === 'pending')"
@@ -423,10 +412,7 @@ async function remove() {
     </UAlert>
     <div v-else-if="chat" class="chat-session">
       <div ref="messagePane" class="chat-messages" @scroll="onScroll">
-        <div ref="messageContent" class="chat-inner space-y-6">
-          <h1 class="text-2xl font-semibold wrap-break-word">
-            <TypewriterText :text="displayChatTitle(chat)" />
-          </h1>
+        <div ref="messageContent" class="chat-inner space-y-6 py-4">
           <div
             v-for="message in visibleMessages"
             :key="message.id"
@@ -471,7 +457,7 @@ async function remove() {
         >
           <span v-if="hasNewMessages">New messages</span>
         </UButton>
-        <div class="chat-inner space-y-3">
+        <div class="chat-inner space-y-3 py-4">
           <p
             v-if="chat.generationId && !sending"
             class="text-sm text-dimmed"
@@ -512,23 +498,36 @@ async function remove() {
         </div>
       </div>
     </div>
-    <div v-else class="new-chat">
-      <div class="new-chat-content">
-        <UAlert
-          v-if="generationFailure"
-          :title="generationFailure"
-          color="error"
-          class="mb-4"
-          role="alert"
-        />
-        <ChatComposer
-          v-model="draft"
-          :busy="sending"
-          :autofocus="!!initialDraft"
-          @send="send"
-        />
+    <template v-else>
+      <div class="new-chat-fields">
+        <UFormField label="Category" name="category" class="w-full md:max-w-64">
+          <USelect
+            v-model="newChatCategory"
+            :items="categoryOptions"
+            :disabled="sending"
+            size="xl"
+            class="w-full"
+          />
+        </UFormField>
       </div>
-    </div>
+      <div class="new-chat">
+        <div class="new-chat-content">
+          <UAlert
+            v-if="generationFailure"
+            :title="generationFailure"
+            color="error"
+            class="mb-4"
+            role="alert"
+          />
+          <ChatComposer
+            v-model="draft"
+            :busy="sending"
+            :autofocus="!!initialDraft"
+            @send="send"
+          />
+        </div>
+      </div>
+    </template>
     <UModal
       v-model:open="noteDialog"
       :title="
@@ -584,35 +583,17 @@ async function remove() {
         </UButton>
       </template>
     </UModal>
-    <UModal
-      v-model:open="assignment"
-      title="Change category"
-      :dismissible="!busy"
-      :close="!busy"
-    >
-      <template #body>
-        <UAlert v-if="failure" :title="failure" color="error" class="mb-4" />
-        <UFormField label="Category">
-          <USelect
-            v-model="target"
-            :items="categoryOptions"
-            :disabled="busy"
-            class="w-full"
-          />
-        </UFormField>
-      </template>
-      <template #footer>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          :disabled="busy"
-          @click="assignment = false"
-        >
-          Cancel
-        </UButton>
-        <UButton :loading="busy" @click="saveCategory">Save</UButton>
-      </template>
-    </UModal>
+    <ChatEditDialog
+      v-if="chat"
+      v-model:open="editing"
+      :initial-title="chat.title ?? generatedChatTitles.get(chat.id) ?? ''"
+      :initial-category-id="chat.categoryId ?? null"
+      :category-options="categoryOptions"
+      :saving="busy"
+      :disabled="generating"
+      :failure="failure"
+      @save="saveChat"
+    />
     <UModal
       v-model:open="deletion"
       title="Delete chat"
@@ -644,6 +625,10 @@ async function remove() {
 </template>
 
 <style scoped>
+.new-chat-fields {
+  padding: 16px 32px;
+  border-bottom: 1px solid var(--ui-border);
+}
 .new-chat {
   flex: 1;
   min-height: 0;
@@ -651,16 +636,6 @@ async function remove() {
   align-items: center;
   justify-content: center;
   padding: 16px 32px;
-}
-.new-chat-category {
-  min-width: 0;
-  max-width: 100%;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: var(--ui-bg-muted);
-  font-size: 12px;
-  line-height: 16px;
 }
 .new-chat-content {
   width: 100%;
@@ -672,19 +647,6 @@ async function remove() {
   min-height: 0;
   flex-direction: column;
 }
-.chat-secondary-actions {
-  display: flex;
-  gap: 8px;
-  min-width: 0;
-  max-width: 100%;
-}
-.chat-secondary-actions :deep(> button) {
-  flex-shrink: 0;
-}
-.chat-secondary-actions :deep(> .chat-category-action) {
-  min-width: 0;
-  flex-shrink: 1;
-}
 .chat-messages {
   flex: 1;
   min-height: 0;
@@ -694,7 +656,7 @@ async function remove() {
   width: 100%;
   max-width: 800px;
   margin-inline: auto;
-  padding: 16px 32px;
+  padding-inline: 32px;
 }
 .chat-user-message {
   width: 70%;
@@ -730,14 +692,14 @@ async function remove() {
   box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
 }
 @media (max-width: 767px) {
-  .chat-category-prefix {
-    display: none;
+  .new-chat-fields {
+    padding: 16px;
   }
   .new-chat {
     padding: 8px;
   }
   .chat-inner {
-    padding: 16px;
+    padding-inline: 16px;
   }
 }
 .chat-page {

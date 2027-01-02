@@ -1,6 +1,8 @@
 import { getErrorStatusCode } from "~/utils/http-error";
 import { INPUT_LIMITS } from "#shared/utils/input-limits";
 import type { NoteDraft, SavedNote } from "#shared/types/note";
+import type { CategoriesResponse } from "#shared/types/workspace";
+import { categoryOptionValueToId } from "#shared/utils/categories";
 
 type NoteSaveResult = Pick<SavedNote, "id" | "updatedAt">;
 
@@ -8,6 +10,7 @@ interface NoteEditorOptions {
   note?: SavedNote;
   initialDraft?: NoteDraft;
   categoryId: string | null;
+  categories?: Ref<CategoriesResponse | undefined>;
   onSaved: (note: SavedNote) => void;
 }
 
@@ -29,7 +32,12 @@ export function useNoteEditor(options: NoteEditorOptions) {
   const overwriteVersion = ref<string>();
   const title = ref(initial.title);
   const markdown = ref(initial.markdown);
-  const category = ref(initial.categoryId ?? "uncategorized");
+
+  const { category, initialCategory } = useCategorySelection(
+    initial.categoryId,
+    options.categories,
+  );
+
   const saving = ref(false);
   const editingFinished = ref(false);
   const failure = ref("");
@@ -54,14 +62,13 @@ export function useNoteEditor(options: NoteEditorOptions) {
       (!!options.initialDraft ||
         title.value !== initial.title ||
         markdown.value !== initial.markdown ||
-        (category.value === "uncategorized" ? null : category.value) !==
-          initial.categoryId),
+        category.value !== initialCategory.value),
   );
 
   const draft = computed<NoteDraft>(() => ({
     title: title.value,
     markdown: markdown.value,
-    categoryId: category.value === "uncategorized" ? null : category.value,
+    categoryId: categoryOptionValueToId(category.value),
   }));
 
   async function prepareOverwrite() {

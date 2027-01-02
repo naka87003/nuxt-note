@@ -1,10 +1,10 @@
 import { getAuthenticatedUserId } from "~~/server/utils/auth";
-import { updateOwnedChatCategory } from "~~/server/utils/chat-writes";
+import { updateOwnedChat } from "~~/server/utils/chat-writes";
 
 export default defineEventHandler(async (event) => {
   const userId = await getAuthenticatedUserId(event);
 
-  return updateOwnedChatCategory(
+  return updateOwnedChat(
     userId,
     getRouterParam(event, "id"),
     await readBody(event),

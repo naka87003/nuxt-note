@@ -8,6 +8,12 @@ import NotePage from "~/pages/notes/[id].vue";
 import NewNotePage from "~/pages/notes/new.vue";
 import type { useWorkspace } from "~/composables/useWorkspace";
 
+import {
+  openWorkspaceActions,
+  selectWorkspaceAction,
+  workspaceAction,
+} from "../helpers/workspace-actions";
+
 const { fetchNote, request, navigate, refreshWorkspace, addToast } = vi.hoisted(
   () => ({
     fetchNote: vi.fn(),
@@ -69,15 +75,23 @@ it("shows loading before opening a note and keeps its content during background 
 
   const toolbar = wrapper.get(".workspace-toolbar");
   expect(wrapper.get('[role="status"]').text()).toBe("Loading…");
-  expect(toolbar.text()).not.toContain("Edit");
+  expect(toolbar.find('[aria-haspopup="menu"]').exists()).toBe(false);
 
   data.value = note;
   status.value = "success";
   await flushPromises();
   expect(wrapper.find('[role="status"]').exists()).toBe(false);
-  expect(wrapper.text()).toContain("Next note");
+  const heading = toolbar.get(".workspace-content-header");
+  expect(heading.get("h1").text()).toBe("Next note");
+  expect(heading.get("h1 + .workspace-content-meta").text()).toMatch(
+    /Uncategorized.*Created.*Updated/s,
+  );
+  expect(heading.findAll("time")).toHaveLength(2);
+  expect(wrapper.get(".note-reader-body").find("h1, time").exists()).toBe(
+    false,
+  );
   expect(wrapper.get(".workspace-toolbar").element).toBe(toolbar.element);
-  expect(toolbar.text()).toContain("Edit");
+  expect(heading.get('[aria-haspopup="menu"]').text()).toBe("Next note");
 
   const article = wrapper.get("article").element;
   status.value = "pending";
@@ -106,15 +120,13 @@ it.each(["work", null])(
 
     const wrapper = await mountSuspended(NotePage, {
       route: "/notes/note-1?category=all",
+      attachTo: document.body,
       global: { stubs: { MarkdownContent: true, UIcon: true } },
     });
 
-    const button = wrapper
-      .findAll("a")
-      .find((link) => link.text() === "Ask AI")!;
-
-    expect(button).toBeDefined();
-    const target = new URL(button.attributes("href")!, "https://example.com");
+    const menu = await openWorkspaceActions(wrapper);
+    const link = workspaceAction(menu, "Ask AI");
+    const target = new URL(link.attributes("href")!, "https://example.com");
     expect(target.pathname).toBe("/chats/new");
     expect(target.searchParams.get("note")).toBe("note-1");
     expect(target.searchParams.get("category")).toBe(
@@ -154,6 +166,7 @@ async function deletionPage(route = "/notes/note-1") {
 
   const wrapper = await mountSuspended(NotePage, {
     route,
+    attachTo: document.body,
     global: {
       stubs: {
         UIcon: true,
@@ -189,7 +202,7 @@ it.each([false, true])(
   "refreshes the saved note on cancel only if editing conflicted (%s)",
   async (conflicted) => {
     const { wrapper, refresh } = await deletionPage();
-    await button(wrapper, "Edit").trigger("click");
+    await selectWorkspaceAction(wrapper, "Edit");
     wrapper.getComponent({ name: "NoteEditor" }).vm.$emit("cancel", conflicted);
     await flushPromises();
 
@@ -202,7 +215,7 @@ it.each([false, true])(
 
 it("stops stale deletion, shows the latest content, and requires a new confirmation", async () => {
   const { wrapper, refresh } = await deletionPage();
-  await button(wrapper, "Delete").trigger("click");
+  await selectWorkspaceAction(wrapper, "Delete");
   request.mockRejectedValueOnce({ statusCode: 409 });
   await button(wrapper, "Delete note").trigger("click");
   await flushPromises();
@@ -216,7 +229,7 @@ it("stops stale deletion, shows the latest content, and requires a new confirmat
   expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
   expect(wrapper.get("article").text()).toContain("Updated body");
   expect(wrapper.text()).toContain("was not deleted");
-  await button(wrapper, "Delete").trigger("click");
+  await selectWorkspaceAction(wrapper, "Delete");
   expect(wrapper.get('[role="dialog"]').text()).toContain("Updated title");
   expect(request).toHaveBeenCalledTimes(1);
   await button(wrapper, "Delete note").trigger("click");
@@ -227,7 +240,7 @@ it("stops stale deletion, shows the latest content, and requires a new confirmat
 
 it("keeps the confirmed deletion version even if background data refreshes", async () => {
   const { wrapper, data } = await deletionPage();
-  await button(wrapper, "Delete").trigger("click");
+  await selectWorkspaceAction(wrapper, "Delete");
   data.value = { ...changed };
   await flushPromises();
   expect(wrapper.get('[role="dialog"]').text()).toContain("Original");
@@ -247,20 +260,12 @@ it.each([404, 503])(
       data.value = undefined;
       status.value = "error";
     });
-    await button(wrapper, "Delete").trigger("click");
+    await selectWorkspaceAction(wrapper, "Delete");
     request.mockRejectedValueOnce({ statusCode: 409 });
     await button(wrapper, "Delete note").trigger("click");
     await flushPromises();
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
-    expect(
-      wrapper
-        .findAll("button")
-        .some(
-          (item) =>
-            item.text() === "Delete" &&
-            item.attributes("disabled") === undefined,
-        ),
-    ).toBe(false);
+    expect(wrapper.find(".workspace-content-header").exists()).toBe(false);
     expect(request).toHaveBeenCalledTimes(1);
     expect(navigate).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain(
@@ -275,7 +280,10 @@ it.each([404, 503])(
     });
     await button(wrapper, "Load latest version").trigger("click");
     await flushPromises();
-    expect(button(wrapper, "Delete").attributes("disabled")).toBeUndefined();
+    const menu = await openWorkspaceActions(wrapper);
+    expect(
+      workspaceAction(menu, "Delete").attributes("data-disabled"),
+    ).toBeUndefined();
     expect(request).toHaveBeenCalledTimes(1);
   },
 );
@@ -298,7 +306,7 @@ it.each([
     refreshWorkspace.mockRejectedValueOnce(new Error("List refresh failed"));
   }
 
-  await button(wrapper, "Delete").trigger("click");
+  await selectWorkspaceAction(wrapper, "Delete");
   await button(wrapper, "Delete note").trigger("click");
   await flushPromises();
   expect(request).toHaveBeenCalledTimes(1);
@@ -344,7 +352,7 @@ it.each([
       refreshWorkspace.mockRejectedValueOnce(new Error("List refresh failed"));
     }
 
-    await button(wrapper, "Edit").trigger("click");
+    await selectWorkspaceAction(wrapper, "Edit");
     wrapper.getComponent({ name: "NoteEditor" }).vm.$emit("saved", savedNote);
     await flushPromises();
     expect(addToast).toHaveBeenCalledWith(
@@ -354,7 +362,9 @@ it.each([
 
     if (step === "note refresh") {
       expect(data.value).toEqual(savedNote);
-      expect(wrapper.get("article").text()).toContain("Saved title");
+      expect(wrapper.get(".workspace-content-header h1").text()).toBe(
+        "Saved title",
+      );
     }
 
     expect(data.value).toBeDefined();
@@ -434,7 +444,7 @@ it("refreshes a saved Note without warning when its category URL is already curr
   const listRefresh = Promise.withResolvers<undefined>();
   refreshWorkspace.mockReturnValueOnce(listRefresh.promise);
 
-  await button(wrapper, "Edit").trigger("click");
+  await selectWorkspaceAction(wrapper, "Edit");
   wrapper
     .getComponent({ name: "NoteEditor" })
     .vm.$emit("saved", { ...changed, categoryId: "work" });
@@ -491,7 +501,7 @@ it("resets list scroll after refreshing a newly saved Note, even after duplicate
 it("does not report a post-deletion view error for duplicate navigation", async () => {
   const { wrapper } = await deletionPage();
   navigate.mockResolvedValueOnce(await duplicatedNavigation());
-  await button(wrapper, "Delete").trigger("click");
+  await selectWorkspaceAction(wrapper, "Delete");
   await button(wrapper, "Delete note").trigger("click");
   await flushPromises();
   expect(request).toHaveBeenCalledTimes(1);

@@ -80,9 +80,12 @@ function categoryMenuItems(
           </UButton>
         </template>
       </UAlert>
-      <button
+      <UButton
         v-for="item in navigation"
         :key="item.id"
+        type="button"
+        color="neutral"
+        variant="ghost"
         class="category-item"
         :class="{ active: filter === item.id }"
         :aria-current="filter === item.id ? 'page' : undefined"
@@ -95,7 +98,7 @@ function categoryMenuItems(
         <span v-if="data || initialLoading" class="category-count">
           {{ initialLoading ? "…" : item.count }}
         </span>
-      </button>
+      </UButton>
       <h2 class="mt-5 mb-2 text-sm font-semibold">Categories</h2>
       <div v-if="initialLoading" role="status">
         <span class="sr-only">Loading categories…</span>
@@ -114,7 +117,10 @@ function categoryMenuItems(
         :key="category.id"
         class="category-row"
       >
-        <button
+        <UButton
+          type="button"
+          color="neutral"
+          variant="ghost"
           class="category-item min-w-0 flex-1"
           :class="{ active: filter === category.id }"
           :aria-current="filter === category.id ? 'page' : undefined"
@@ -124,7 +130,7 @@ function categoryMenuItems(
           <UIcon name="i-lucide-folder" class="size-5 shrink-0" />
           <span class="flex-1 truncate text-left">{{ category.name }}</span>
           <span class="category-count">{{ category._count[mode] }}</span>
-        </button>
+        </UButton>
         <UDropdownMenu :items="categoryMenuItems(category)">
           <UButton
             icon="i-lucide-ellipsis"
@@ -192,14 +198,8 @@ function categoryMenuItems(
   font-weight: 500;
   color: var(--ui-text-muted);
 }
-button.category-item {
-  cursor: pointer;
-}
-button.category-item:hover,
 .category-item.active {
   background: var(--ui-bg-elevated);
-}
-.category-item.active {
   color: var(--ui-primary);
 }
 .category-count {

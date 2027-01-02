@@ -216,15 +216,29 @@ export const updateChatCategoryInputSchema = updateChatCategorySchema
   })
   .strict();
 
+const chatTitleSchema = z
+  .string()
+  .max(MAX_CHAT_TITLE_CHARACTERS)
+  .refine((title) => !!title.trim(), {
+    error: "Chat title must not be blank",
+  });
+
+export const updateChatSchema = updateChatCategorySchema
+  .extend({
+    categoryId: updateChatCategorySchema.shape.categoryId.optional(),
+    title: chatTitleSchema.optional(),
+  })
+  .refine(
+    ({ categoryId, title }) => categoryId !== undefined || title !== undefined,
+    {
+      error: "Invalid category",
+    },
+  );
+
 export const updateChatTitleInputSchema = z
   .object({
     id: z.string().min(1).max(100),
-    title: z
-      .string()
-      .max(MAX_CHAT_TITLE_CHARACTERS)
-      .refine((title) => !!title.trim(), {
-        error: "Chat title must not be blank",
-      }),
+    title: chatTitleSchema,
     updatedAt: chatUpdatedAtSchema,
   })
   .strict();

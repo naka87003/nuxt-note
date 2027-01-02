@@ -26,7 +26,7 @@ const chatReads = vi.hoisted(() => ({
 vi.mock("~~/server/utils/chat-reads", () => chatReads);
 
 const chatWrites = vi.hoisted(() => ({
-  updateOwnedChatCategory: vi.fn(),
+  updateOwnedChat: vi.fn(),
   updateOwnedChatTitle: vi.fn(),
   deleteOwnedChat: vi.fn(),
   moveOwnedCategoryChats: vi.fn(),
@@ -107,14 +107,12 @@ beforeEach(() => {
     categoryId: "existing",
     updatedAt: new Date(version),
   }));
-  chatWrites.updateOwnedChatCategory.mockImplementation(
-    async (_owner, id, input) => ({
-      id,
-      title: "Chat title",
-      categoryId: input.categoryId,
-      updatedAt: new Date(version),
-    }),
-  );
+  chatWrites.updateOwnedChat.mockImplementation(async (_owner, id, input) => ({
+    id,
+    title: "Chat title",
+    categoryId: input.categoryId,
+    updatedAt: new Date(version),
+  }));
   chatReads.searchOwnedChats.mockResolvedValue({ chats: [], nextOffset: null });
   chatReads.readOwnedChatPage.mockResolvedValue({
     id: "chat",
@@ -1176,9 +1174,11 @@ describe("in-app Note tools", () => {
             url: "https://notes.example/chats/chat",
           },
         });
-        expect(
-          chatWrites.updateOwnedChatCategory,
-        ).toHaveBeenCalledExactlyOnceWith("owner", "chat", args);
+        expect(chatWrites.updateOwnedChat).toHaveBeenCalledExactlyOnceWith(
+          "owner",
+          "chat",
+          args,
+        );
         expect(chatReads.readOwnedChatPage).not.toHaveBeenCalled();
         expect(
           await tools.update_chat_category!.execute(args, context),
@@ -1190,7 +1190,7 @@ describe("in-app Note tools", () => {
       const { tools } = setup();
       const args = { id: "chat", categoryId: null, updatedAt: version };
       await tools.get_chat.execute({ id: "chat" }, context);
-      chatWrites.updateOwnedChatCategory.mockRejectedValueOnce({
+      chatWrites.updateOwnedChat.mockRejectedValueOnce({
         statusCode: 409,
       });
       expect(
@@ -1209,7 +1209,7 @@ describe("in-app Note tools", () => {
       expect(
         await tools.update_chat_category!.execute(args, context),
       ).toHaveProperty("structuredContent");
-      expect(chatWrites.updateOwnedChatCategory).toHaveBeenCalledTimes(2);
+      expect(chatWrites.updateOwnedChat).toHaveBeenCalledTimes(2);
     });
 
     it("keeps Chat write versions separate between owners and from Note versions", async () => {
@@ -1229,7 +1229,7 @@ describe("in-app Note tools", () => {
       await a.update_chat_category!.execute(args, context);
       await b.update_chat_category!.execute(args, context);
       expect(
-        chatWrites.updateOwnedChatCategory.mock.calls.map(([owner]) => owner),
+        chatWrites.updateOwnedChat.mock.calls.map(([owner]) => owner),
       ).toEqual(["a", "b"]);
     });
 
@@ -1251,7 +1251,7 @@ describe("in-app Note tools", () => {
         await tools.get_chat.execute({ id }, context);
 
         if (!succeeds) {
-          chatWrites.updateOwnedChatCategory.mockRejectedValueOnce({
+          chatWrites.updateOwnedChat.mockRejectedValueOnce({
             statusCode: 409,
           });
         }
@@ -1287,7 +1287,7 @@ describe("in-app Note tools", () => {
       await expect(
         inactive.tools.update_chat_category!.execute(args, context),
       ).rejects.toThrow();
-      expect(chatWrites.updateOwnedChatCategory).not.toHaveBeenCalled();
+      expect(chatWrites.updateOwnedChat).not.toHaveBeenCalled();
     });
   });
 

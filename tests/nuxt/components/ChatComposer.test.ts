@@ -30,6 +30,25 @@ describe("ChatComposer", () => {
     expect(wrapper.emitted("send")).toHaveLength(2);
   });
 
+  it("caps the textarea rows as the draft grows and shrinks after clearing", async () => {
+    const wrapper = await mountSuspended(ChatComposer, {
+      attachTo: document.body,
+    });
+
+    const input = wrapper.get("textarea");
+    input.element.style.lineHeight = "24px";
+    input.element.style.padding = "0px";
+    Object.defineProperty(input.element, "scrollHeight", {
+      get: () => (input.element.value ? 240 : 24),
+    });
+
+    await input.setValue("A long message");
+    expect(input.attributes("rows")).toBe("7");
+
+    await input.setValue("");
+    expect(input.attributes("rows")).toBe("1");
+  });
+
   it.each([
     { shiftKey: true, isComposing: false },
     { shiftKey: false, isComposing: true },

@@ -3,7 +3,7 @@ import { param } from "@prisma/orm-family-sql/relational-core/expression";
 import { getPrisma, type DatabaseTransaction } from "./prisma";
 import { ownedCategory, lockOwnedCategories } from "./categories";
 import {
-  updateChatCategorySchema,
+  updateChatSchema,
   updateChatTitleInputSchema,
   deleteChatBodySchema,
   moveCategoryInputSchema,
@@ -91,7 +91,7 @@ async function throwChatWriteError(userId: string, id: string): Promise<never> {
   throw createError({ statusCode: 409, statusMessage: "Chat has changed" });
 }
 
-export async function updateOwnedChatCategory(
+export async function updateOwnedChat(
   userId: string,
   id: string | undefined,
   body: unknown,
@@ -110,13 +110,20 @@ export async function updateOwnedChatCategory(
     throw createError({ statusCode: 404, statusMessage: "Chat not found" });
   }
 
-  const input = parseInput(updateChatCategorySchema, body);
-  const categoryId = await ownedCategory(userId, input.categoryId);
+  const input = parseInput(updateChatSchema, body);
+
+  const categoryId =
+    input.categoryId === undefined
+      ? undefined
+      : await ownedCategory(userId, input.categoryId);
 
   return updateChatVersion(
     userId,
     { id, updatedAt: input.updatedAt },
-    { categoryId },
+    {
+      ...(categoryId !== undefined ? { categoryId } : {}),
+      ...(input.title !== undefined ? { title: input.title.trim() } : {}),
+    },
   );
 }
 
