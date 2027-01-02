@@ -116,6 +116,7 @@ useSeoMeta({
 <style scoped>
 .landing {
   --gutter: clamp(32px, 5vw, 96px);
+  --intro-width: 60%;
   position: relative;
 }
 .public-header {
@@ -128,7 +129,7 @@ useSeoMeta({
 }
 main {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: var(--intro-width) minmax(0, 1fr);
   grid-template-rows: 53fr 47fr;
   min-height: 100dvh;
   background: var(--ui-bg-muted)
@@ -137,7 +138,7 @@ main {
       color-mix(in srgb, var(--ui-primary) 25%, transparent),
       transparent
     )
-    left top / 50% 100% no-repeat;
+    left top / var(--intro-width) 100% no-repeat;
 }
 .hero,
 .feature-grid {
@@ -264,12 +265,17 @@ h1 span {
     text-wrap: balance;
   }
   .access-panel {
-    padding-block: 56px;
+    position: sticky;
+    bottom: 0;
+    padding-block: 12px calc(12px + env(safe-area-inset-bottom));
     border-left: 0;
     border-top: 1px solid var(--ui-border);
   }
+  .notebook-access {
+    gap: 8px;
+  }
   .notebook-access h2 {
-    font-size: 22px;
+    display: none;
   }
 }
 @media (max-width: 767px) {
