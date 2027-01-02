@@ -153,6 +153,18 @@ async function editCategory(
   categoryDialog.value = true;
 }
 
+const categoryNavigation = computed(() => ({
+  data: categories.value,
+  loading: categoriesStatus.value === "pending",
+  failed: !!categoriesError.value,
+  onSelect: (category: string) => go(`/${mode.value}`, category),
+  onSwitch: (nextMode: string) => go(`/${nextMode}`),
+  onCreate: () => editCategory("create"),
+  onRename: (id: string, name: string) => editCategory("rename", id, name),
+  onDelete: (id: string, name: string) => editCategory("delete", id, name),
+  onRetry: () => refreshCategories(),
+}));
+
 async function categorySaved(deletedCategoryId?: string) {
   if (deletedCategoryId && filter.value === deletedCategoryId) {
     assertNavigationSucceeded(
@@ -206,27 +218,14 @@ async function categorySaved(deletedCategoryId?: string) {
           {{ mode === "notes" ? "New note" : "New Chat" }}
         </UButton>
       </div>
-      <NuxtLink to="/" aria-label="Nuxt Note home" class="workspace-brand">
-        <AppBrand />
-      </NuxtLink>
+      <AppBrand class="workspace-brand" />
       <div class="workspace-header-side justify-end">
-        <ThemePicker />
         <ProfileMenu />
       </div>
     </header>
     <div class="workspace-body" :class="{ 'has-content': isContent }">
       <aside v-show="sidebar" class="desktop-categories">
-        <CategoryNavigation
-          :data="categories"
-          :loading="categoriesStatus === 'pending'"
-          :failed="!!categoriesError"
-          @select="go(`/${mode}`, $event)"
-          @switch="go(`/${$event}`)"
-          @create="editCategory('create')"
-          @rename="(id, name) => editCategory('rename', id, name)"
-          @delete="(id, name) => editCategory('delete', id, name)"
-          @retry="refreshCategories()"
-        />
+        <CategoryNavigation v-bind="categoryNavigation" />
       </aside>
       <WorkspaceList
         :id="listId"
@@ -259,18 +258,7 @@ async function categorySaved(deletedCategoryId?: string) {
       }"
     >
       <template #body>
-        <CategoryNavigation
-          drawer
-          :data="categories"
-          :loading="categoriesStatus === 'pending'"
-          :failed="!!categoriesError"
-          @select="go(`/${mode}`, $event)"
-          @switch="go(`/${$event}`)"
-          @create="editCategory('create')"
-          @rename="(id, name) => editCategory('rename', id, name)"
-          @delete="(id, name) => editCategory('delete', id, name)"
-          @retry="refreshCategories()"
-        />
+        <CategoryNavigation drawer v-bind="categoryNavigation" />
       </template>
     </USlideover>
     <WorkspaceCategoryDialog
@@ -308,11 +296,6 @@ async function categorySaved(deletedCategoryId?: string) {
   align-items: center;
   flex: 1;
   min-width: 0;
-}
-.workspace-brand {
-  flex: 1;
-  display: flex;
-  justify-content: center;
 }
 .workspace-body {
   display: flex;
@@ -361,7 +344,7 @@ async function categorySaved(deletedCategoryId?: string) {
     display: flex;
   }
   .workspace-header :deep(button),
-  .workspace-header :deep(a:not(.workspace-brand)) {
+  .workspace-header :deep(a) {
     min-height: 44px;
   }
   .workspace-menu {
@@ -369,7 +352,7 @@ async function categorySaved(deletedCategoryId?: string) {
   }
 }
 @media (max-width: 639px) {
-  .workspace-brand {
+  .workspace-header .workspace-brand {
     display: none;
   }
   .workspace-header {

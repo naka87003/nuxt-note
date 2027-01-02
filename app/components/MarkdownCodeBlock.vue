@@ -6,7 +6,6 @@ defineOptions({ inheritAttrs: false });
 // eslint-disable-next-line vue/prop-name-casing -- Comark's documented AST prop.
 const props = defineProps<{ __node: ElementNode }>();
 const code = computed(() => textContent(props.__node));
-const copyable = inject<Ref<boolean>>("markdown-copyable", ref(true));
 const active = ref(false);
 
 const { state, pending, feedback, copy } = useCopyFeedback(
@@ -18,14 +17,10 @@ const { state, pending, feedback, copy } = useCopyFeedback(
 <template>
   <div
     class="code-block"
-    :class="{
-      'code-block--active': active,
-      'code-block--copyable': copyable,
-    }"
+    :class="{ 'code-block--active': active }"
     @click="active = true"
   >
     <UButton
-      v-if="copyable"
       class="code-copy"
       type="button"
       :icon="feedback.icon"
@@ -38,7 +33,7 @@ const { state, pending, feedback, copy } = useCopyFeedback(
       @click.stop="copy"
     />
     <pre><slot /></pre>
-    <span v-if="copyable" class="sr-only" role="status">
+    <span class="sr-only" role="status">
       {{ feedback.message }}
     </span>
   </div>
@@ -47,8 +42,6 @@ const { state, pending, feedback, copy } = useCopyFeedback(
 <style scoped>
 .code-block {
   position: relative;
-}
-.code-block--copyable {
   min-width: 0;
   border-radius: 6px;
   background: var(--ui-bg-muted);

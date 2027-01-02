@@ -20,80 +20,55 @@ beforeEach(() => {
   };
 });
 
-async function mountLanding() {
+async function mountLanding(route = "/") {
   return mountSuspended(LandingPage, {
+    route,
     global: {
       stubs: {
         AppBrand: true,
-        ThemePicker: true,
-        LandingBackgroundDots: true,
-        LandingBackgroundGradient: true,
-        LandingAiIllustration: true,
-        LandingNoteIllustration: true,
-        LandingWorkspacePreview: true,
-        LandingChatNotePreview: true,
-        LandingMcpSection: true,
       },
     },
   });
 }
 
-it.each([0, 1, 2])(
-  "keeps only notebook link %i spinning after routing resolves and disables all notebook links",
-  async (index) => {
-    const wrapper = await mountLanding();
-    const links = wrapper.findAll('a[href="/notes"]');
-    expect(links).toHaveLength(3);
+it("redirects signed-in visitors without adding a history entry", async () => {
+  await mountLanding();
 
-    await links[index]!.trigger("click");
-    await flushPromises();
-
-    expect(navigateTo).toHaveBeenCalledExactlyOnceWith("/notes");
-
-    for (const [position, link] of links.entries()) {
-      expect(link.find(".animate-spin").exists()).toBe(position === index);
-      expect(link.attributes("aria-disabled")).toBe("true");
-    }
-  },
-);
-
-it("restores all notebook links after cancellation", async () => {
-  navigateTo.mockResolvedValue(false);
-  const wrapper = await mountLanding();
-
-  await wrapper.get(".hero-actions a").trigger("click");
-  await flushPromises();
-
-  const links = wrapper.findAll('a[href="/notes"]');
-  expect(links).toHaveLength(3);
-
-  for (const link of links) {
-    expect(link.find(".animate-spin").exists()).toBe(false);
-    expect(link.attributes("aria-disabled")).toBeUndefined();
-  }
+  expect(navigateTo).toHaveBeenCalledExactlyOnceWith("/notes", {
+    replace: true,
+  });
 });
 
-it("preserves the normal sign-in link for signed-out visitors", async () => {
+it("starts GitHub sign-in directly and allows retry after going back", async () => {
   useUserSession().session.value = {};
   const wrapper = await mountLanding();
+  const button = wrapper.get("main button");
 
-  expect(wrapper.get(".sign-in").attributes("href")).toBe("/login");
-  await wrapper.get(".sign-in").trigger("click");
-  await flushPromises();
   expect(navigateTo).not.toHaveBeenCalled();
-  expect(wrapper.get(".sign-in").find(".animate-spin").exists()).toBe(false);
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  expect(button.text()).toBe("Sign in with GitHub");
+  await button.trigger("click");
+  await flushPromises();
+  expect(navigateTo).toHaveBeenCalledExactlyOnceWith("/auth/github", {
+    external: true,
+  });
+  expect(button.find(".animate-spin").exists()).toBe(true);
+
+  window.dispatchEvent(new Event("pageshow"));
+  await flushPromises();
+  expect(button.find(".animate-spin").exists()).toBe(false);
+  await button.trigger("click");
+  expect(navigateTo).toHaveBeenCalledTimes(2);
 });
 
-it("updates prerendered sign-in links when the client session is restored", async () => {
-  const { session } = useUserSession();
-  const signedInSession = session.value;
-  session.value = {};
-  const wrapper = await mountLanding();
-  expect(wrapper.findAll('a[href="/login"]')).toHaveLength(3);
-
-  session.value = signedInSession;
+it("shows GitHub errors alongside the sign-in button", async () => {
+  useUserSession().session.value = {};
+  const wrapper = await mountLanding("/?error=github#login");
   await flushPromises();
 
-  expect(wrapper.findAll('a[href="/notes"]')).toHaveLength(3);
-  expect(wrapper.get(".sign-in").text()).toBe("Open notebook");
+  const login = wrapper.get("#login");
+  expect(login.get('[role="alert"]').text()).toContain(
+    "GitHub sign-in could not be completed.",
+  );
+  expect(login.get("button").text()).toBe("Sign in with GitHub");
 });

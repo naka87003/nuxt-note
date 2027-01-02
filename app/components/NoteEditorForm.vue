@@ -4,8 +4,6 @@ import { INPUT_LIMITS } from "#shared/utils/input-limits";
 
 const props = defineProps<{
   note?: boolean;
-  headingTag?: "h1" | "h2" | "h3";
-  inlineCategoryMenu?: boolean;
   dirty: boolean;
   saving?: boolean;
   editingFinished?: boolean;
@@ -26,22 +24,11 @@ const saveDisabled = computed(
     ),
 );
 
-const previewHeadingTag = computed(() => {
-  if (props.headingTag === "h3") return "h4";
-  if (props.headingTag === "h2") return "h3";
-
-  return "h2";
-});
-
 function submit() {
   if (!saveDisabled.value) emit("save");
 }
 
 const markdownId = useId();
-const titleInput = useTemplateRef("titleInput");
-defineExpose({
-  focusTitle: () => titleInput.value?.inputRef?.focus({ preventScroll: true }),
-});
 const emit = defineEmits<{ save: []; cancel: [] }>();
 const title = defineModel<string>("title", { required: true });
 const markdown = defineModel<string>("markdown", { required: true });
@@ -159,9 +146,9 @@ const visibleView = computed({
   <form class="note-editor" @submit.prevent="submit">
     <WorkspaceToolbar>
       <template #leading>
-        <component :is="headingTag ?? 'h1'" class="shrink-0 font-medium">
+        <h1 class="shrink-0 font-medium">
           {{ note ? "Edit note" : "New note" }}
-        </component>
+        </h1>
       </template>
       <span class="text-xs text-dimmed" role="status">
         {{ dirty ? "Unsaved changes" : "" }}
@@ -175,11 +162,9 @@ const visibleView = computed({
       >
         Cancel
       </UButton>
-      <slot name="save-action" :disabled="saveDisabled" :loading="saving">
-        <UButton type="submit" :loading="saving" :disabled="saveDisabled">
-          Save
-        </UButton>
-      </slot>
+      <UButton type="submit" :loading="saving" :disabled="saveDisabled">
+        Save
+      </UButton>
     </WorkspaceToolbar>
     <UAlert
       v-if="failure"
@@ -197,10 +182,7 @@ const visibleView = computed({
       role="alert"
       class="m-4"
     />
-    <div
-      class="note-editor-fields"
-      :class="{ 'inline-category-fields': inlineCategoryMenu }"
-    >
+    <div class="note-editor-fields">
       <UFormField
         label="Title"
         name="title"
@@ -208,7 +190,6 @@ const visibleView = computed({
         :hint="`${title.length} / ${INPUT_LIMITS.noteTitle}`"
       >
         <UInput
-          ref="titleInput"
           v-model="title"
           :maxlength="INPUT_LIMITS.noteTitle"
           :disabled="saving || editingFinished"
@@ -221,7 +202,6 @@ const visibleView = computed({
         <USelect
           v-model="category"
           :items="categoryOptions"
-          :portal="!inlineCategoryMenu"
           :disabled="saving || editingFinished"
           size="xl"
           class="w-full"
@@ -266,12 +246,9 @@ const visibleView = computed({
         aria-label="Markdown preview"
       >
         <p class="mb-4 text-xs text-dimmed">PREVIEW</p>
-        <component
-          :is="previewHeadingTag"
-          class="mb-6 text-2xl font-semibold wrap-break-word"
-        >
+        <h2 class="mb-6 text-2xl font-semibold wrap-break-word">
           {{ title.trim() || "Untitled note" }}
-        </component>
+        </h2>
         <MarkdownContent v-if="markdown" :content="markdown" />
         <p v-else class="text-dimmed">This note is empty.</p>
       </section>
@@ -401,14 +378,5 @@ const visibleView = computed({
   .note-editor-panes[data-view="split"] .note-preview-pane {
     display: none;
   }
-}
-
-/* Inline menus must stack above the tab indicator that follows the fields. */
-.inline-category-fields {
-  position: relative;
-  z-index: 2;
-}
-.inline-category-fields + .note-view-tabs {
-  isolation: isolate;
 }
 </style>

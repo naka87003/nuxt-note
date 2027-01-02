@@ -1,3 +1,8 @@
+export const defaultThemeColors = {
+  primary: "green",
+  neutral: "gray",
+} as const;
+
 export const primaryColors = [
   "red",
   "orange",

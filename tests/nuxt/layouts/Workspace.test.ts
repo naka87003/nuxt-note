@@ -118,7 +118,6 @@ async function mountWorkspace(
     global: {
       stubs: {
         AppBrand: true,
-        ThemePicker: true,
         ProfileMenu: true,
         CategoryNavigation: true,
         UModal: true,

@@ -30,6 +30,6 @@ export default defineOAuthGitHubEventHandler({
   onError(event) {
     console.warn("GitHub sign-in could not be completed.");
 
-    return sendRedirect(event, "/login?error=github");
+    return sendRedirect(event, "/?error=github#login");
   },
 });

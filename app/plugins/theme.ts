@@ -1,7 +1,11 @@
 import colors from "tailwindcss/colors";
 import { nuxtSymbolPath } from "~/utils/brand";
-import { neutralColors, primaryColors, resolveThemeColor } from "~/utils/theme";
-import { themeInitScript } from "~/utils/theme-init";
+import {
+  defaultThemeColors,
+  neutralColors,
+  primaryColors,
+  resolveThemeColor,
+} from "~/utils/theme";
 
 export default defineNuxtPlugin(() => {
   const appConfig = useAppConfig();
@@ -18,33 +22,25 @@ export default defineNuxtPlugin(() => {
   appConfig.ui.colors.primary = resolveThemeColor(
     primary.value,
     primaryColors,
-    "green",
+    defaultThemeColors.primary,
   );
   appConfig.ui.colors.neutral = resolveThemeColor(
     neutral.value,
     neutralColors,
-    "gray",
+    defaultThemeColors.neutral,
   );
 
   useHead(() => {
     const name = resolveThemeColor(
       appConfig.ui.colors.primary,
       primaryColors,
-      "green",
+      defaultThemeColors.primary,
     );
 
     const color = name === "green" ? "#00c16a" : colors[name][500];
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 54 324 216"><path fill="${color}" d="${nuxtSymbolPath}"/></svg>`;
 
     return {
-      // Restore colors in the head before the prerendered body is painted.
-      script: [
-        {
-          key: "theme-init",
-          innerHTML: themeInitScript,
-          tagPriority: "high",
-        },
-      ],
       link: [
         {
           key: "favicon",

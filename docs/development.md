@@ -96,7 +96,7 @@ pnpm dev
 1. Open http://localhost:3001, sign in with GitHub, and check that `/notes` displays your profile.
 2. Create, edit, and delete a disposable Note; check Markdown preview and unsaved-change confirmation.
 3. Send a Chat message, verify shared categories, and check desktop/mobile layouts.
-4. Sign out, then verify that opening `/notes` redirects to `/login`.
+4. Sign out, then verify that opening `/notes` redirects to `/`.
 
 `/api/health` checks liveness only. Use the [deployment checklist](deployment.md#deployment-verification)
 for full hosted verification, including streaming recovery and physical devices.

@@ -2,7 +2,6 @@ import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import MarkdownContent from "~/components/MarkdownContent.vue";
-import LandingMarkdownContent from "~/components/LandingMarkdownContent.vue";
 
 async function mountMarkdown(options: {
   props: { content: string; streaming?: boolean };
@@ -28,19 +27,19 @@ describe("Markdown code copying", () => {
     expect(wrapper.text()).toContain("<UButton>Unsafe</UButton>");
   });
 
-  it("discards fence props and renders landing code without copy controls", async () => {
-    const wrapper = await mountSuspended(LandingMarkdownContent, {
+  it("discards user-supplied code fence attributes", async () => {
+    const wrapper = await mountMarkdown({
       props: {
         content:
-          '```css [example.css] {copyable="true" onmouseover="alert(1)"}\na { color: red; }\n```',
+          '```css [example.css] {copyable="false" onmouseover="alert(1)"}\na { color: red; }\n```',
       },
     });
 
-    await flushPromises();
+    expect(wrapper.find("button.code-copy").exists()).toBe(true);
     expect(wrapper.find("pre code span").exists()).toBe(true);
-    expect(
-      wrapper.find("button, [onmouseover], [filename], [copyable]").exists(),
-    ).toBe(false);
+    expect(wrapper.find("[onmouseover], [filename], [copyable]").exists()).toBe(
+      false,
+    );
   });
 
   it("renders the latest streamed content and clears stale copy feedback", async () => {

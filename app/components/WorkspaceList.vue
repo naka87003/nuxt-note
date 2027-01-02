@@ -231,7 +231,9 @@ function date(value: string) {
                     </template>
                   </h3>
                   <span
-                    v-if="mode === 'chats' && activeChatGenerations.has(item.id)"
+                    v-if="
+                      mode === 'chats' && activeChatGenerations.has(item.id)
+                    "
                     class="inline-flex h-5 shrink-0 items-center text-muted"
                   >
                     <UIcon
@@ -246,7 +248,10 @@ function date(value: string) {
                     class="inline-flex h-5 w-4 shrink-0 items-center justify-center"
                     title="Unread response"
                   >
-                    <span class="size-2 rounded-full bg-primary" aria-hidden="true" />
+                    <span
+                      class="size-2 rounded-full bg-primary"
+                      aria-hidden="true"
+                    />
                     <span class="sr-only" role="status">Unread response</span>
                   </span>
                 </div>

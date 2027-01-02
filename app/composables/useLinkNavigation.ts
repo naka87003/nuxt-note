@@ -1,15 +1,12 @@
-import type { MaybeRefOrGetter } from "vue";
-
 /**
  * For links whose successful navigation unmounts the calling component.
  * Loading stays active until unmount; avoid use in persistent layouts or
  * navigation that only changes the current page's query or hash.
  */
-export function useLinkNavigation(to: MaybeRefOrGetter<string>) {
-  const opening = ref<string | null>(null);
-  const pending = computed(() => opening.value !== null);
+export function useLinkNavigation(to: string) {
+  const pending = ref(false);
 
-  async function navigate(event: MouseEvent, source = "link") {
+  async function navigate(event: MouseEvent) {
     if (
       event.defaultPrevented ||
       event.button !== 0 ||
@@ -23,19 +20,19 @@ export function useLinkNavigation(to: MaybeRefOrGetter<string>) {
 
     event.preventDefault();
     if (pending.value) return;
-    opening.value = source;
+    pending.value = true;
 
     try {
-      const failure = await navigateTo(toValue(to));
+      const failure = await navigateTo(to);
 
       // Routing can resolve before the destination's async setup finishes.
       // Keep loading until unmount; only reset on cancellation or failure.
-      if (failure !== undefined) opening.value = null;
+      if (failure !== undefined) pending.value = false;
     } catch (error) {
-      opening.value = null;
+      pending.value = false;
       throw error;
     }
   }
 
-  return { opening, pending, navigate };
+  return { pending, navigate };
 }

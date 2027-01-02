@@ -80,7 +80,7 @@ it("allows the destination to consume the draft after navigation resolves", asyn
 it("clears pending content if authentication redirects away from the editor", async () => {
   const handoff = await createHandoff();
   navigate.mockImplementation(async () => {
-    await useRouter().push("/login");
+    await useRouter().push("/");
   });
   await expect(handoff.open(transfer)).rejects.toThrow();
   expect(handoff.consume()).toBeNull();

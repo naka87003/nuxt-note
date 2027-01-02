@@ -19,11 +19,8 @@ const { pending: returningToNotes, navigate: backToNotes } =
           @click="backToNotes"
         />
       </div>
-      <NuxtLink to="/" aria-label="Nuxt Note home">
-        <AppBrand />
-      </NuxtLink>
+      <AppBrand />
       <div class="header-side header-right">
-        <ThemePicker />
         <ProfileMenu />
       </div>
     </header>

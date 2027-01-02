@@ -93,7 +93,7 @@ Notes remains the main workspace. One shared Category model organizes notes and 
 - Treat SQL pattern characters such as `%` and `_` as literal characters.
 - Notes and Chat always search within the selected category (including Uncategorized); selecting All notes / All chats in the sidebar searches across all categories. There are no separate search-scope buttons. Changing the category preserves the search text. The search placeholder identifies the selected category when searching within it.
 - Keep the same search text when switching between the **Notes** and **Chats** tabs. Re-run the search in the active list when switching workspaces or changing categories.
-- Use `Search notes…` / `Search chats…` for All, `Search in Nuxt…` for a category named Nuxt, and `Search in Uncategorized…` for Uncategorized. Apply the same search-scope rules on desktop, medium and mobile layouts, including landing-page previews.
+- Use `Search notes…` / `Search chats…` for All, `Search in Nuxt…` for a category named Nuxt, and `Search in Uncategorized…` for Uncategorized. Apply the same search-scope rules on desktop, medium and mobile layouts.
 - Clearly show whether the search covers all notes or the current category. Do not display date groups in search results.
 - Sort by updatedAt descending. Break timestamp ties by id to keep ordering deterministic.
 - Group lists outside search as follows, omitting empty groups.
@@ -111,7 +111,7 @@ These elapsed-time rules match nuxt-chat. Today does not mean since local midnig
 
 Initially support headings, paragraphs, emphasis, lists, links, blockquotes, code blocks, and tables. Disable raw HTML and allow only safe URL protocols in links. Image uploads are outside scope. Note readers, live previews and assistant messages share the Comark renderer with HTML and authored component/attribute extensions disabled; no MDC/Vue components execute from user content. Only HTTP, HTTPS, mailto, relative and anchor links are accepted. Remote Markdown images are not rendered or fetched. Code blocks and tables scroll horizontally inside their pane. Fenced code uses Comark's core Shiki plugin with local language imports with the GitHub Dark theme, matching the Figma syntax variables and nuxt-chat. Highlighted token nodes are rendered by Vue through the code-block slot; application code does not generate token HTML or use `v-html`. The existing code-block background and horizontal scrolling remain. Supported languages and aliases are defined by the explicit local imports in [code-highlight.ts](../app/utils/code-highlight.ts). Language-name handling and plain-text fallback follow the Shiki plugin defaults without application-specific case normalization, caching or code-length cutoffs. Inline code remains plain text; untyped blocks render without language detection. No highlighting API or runtime language download is used. Source editing continues to use a plain textarea. Single newlines use standard Markdown paragraph wrapping; two trailing spaces or a backslash create an explicit line break.
 
-Code blocks in Note readers/previews and assistant messages offer a copy control on hover, keyboard focus, or tap. Copy the parsed code and show success or retryable failure feedback. Inline code and static landing-page previews have no copy controls.
+Code blocks in Note readers/previews and assistant messages offer a copy control on hover, keyboard focus, or tap. Copy the parsed code and show success or retryable failure feedback. Inline code has no copy controls.
 
 ## Responsive interface
 
@@ -134,7 +134,7 @@ Code blocks in Note readers/previews and assistant messages offer a copy control
 
 ## Landing page responsiveness
 
-Use desktop, medium, and mobile compositions rather than shrinking the complete desktop page. Product previews must follow the application layout for the viewport: three columns on desktop, two columns at medium widths, and separate mobile reading/conversation screens below 768px. Decorative artwork can be shared with preserved aspect ratio. Stack the hero and AI sections below 1280px, stack feature cards below 960px, simplify navigation below 900px, and stack the primary/secondary calls to action below 768px. Use 32px medium-width and 16px mobile page gutters.
+Redirect signed-in visitors from `/` to `/notes`. For signed-out visitors, split the viewport into equal halves from 960px wide. Place the introduction and features on the left and GitHub sign-in on the right. Below 960px, show the introduction, features, and GitHub sign-in in that order. Use one feature column below 768px and two columns at wider sizes.
 
 ## Data boundaries
 

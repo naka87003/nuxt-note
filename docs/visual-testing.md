@@ -31,19 +31,17 @@ screenshots.
 
 ## Coverage and viewports
 
-Stories cover the note editor, Markdown, workspace list, chat composer, landing
-previews/demo, and the collapsed/expanded agent setup guide. The current states
+Stories cover the note editor, Markdown, workspace list, chat composer,
+and the collapsed/expanded agent setup guide. The current states
 are defined in [`stories/`](../stories/); counts are not maintained here.
 
 [`.storybook/preview.ts`](../.storybook/preview.ts) sets the shared 390px and
 1280px Chromatic viewports. Override `parameters.chromatic.viewports` in a story
 file's default export for all of its stories, or on an individual story.
-Landing stories use overrides to match their responsive layouts.
 
 Use real components with synthetic fixtures. The preview fixes the green/gray
 dark theme and disables motion and the caret. Use `play` to reach stable states
 through real controls and wait for meaningful content, fonts, and images.
-Keep landing fixture widths aligned with `app/pages/index.vue`.
 
 These are component/composed-view checks. Authenticated application pages,
 routing, streaming, portalled dialogs, and alternate theme colors are outside

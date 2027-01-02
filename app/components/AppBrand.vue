@@ -1,16 +1,9 @@
 <script setup lang="ts">
 import { nuxtSymbolPath } from "~/utils/brand";
-
-withDefaults(defineProps<{ hero?: boolean }>(), { hero: false });
 </script>
 
 <template>
-  <span
-    class="brand"
-    :class="hero ? 'brand-hero' : 'brand-header'"
-    role="img"
-    aria-label="Nuxt Note"
-  >
+  <span class="brand" role="img" aria-label="Nuxt Note">
     <svg
       class="brand-symbol"
       viewBox="0 54 324 216"
@@ -61,18 +54,12 @@ withDefaults(defineProps<{ hero?: boolean }>(), { hero: false });
   display: inline-flex;
   align-items: flex-end;
   gap: 0.2em;
-  font-weight: 600;
+  font-size: 1.5rem;
   line-height: 1;
   color: var(--ui-text-highlighted);
   white-space: nowrap;
 }
 
-.brand-header {
-  font-size: 1.5rem;
-}
-.brand-hero {
-  font-size: clamp(2rem, 5vw, 3rem);
-}
 .brand-symbol {
   width: 1.5em;
   height: 1em;
@@ -90,7 +77,7 @@ withDefaults(defineProps<{ hero?: boolean }>(), { hero: false });
   color: var(--ui-primary);
 }
 @media (max-width: 639px) {
-  .brand-header {
+  .brand {
     font-size: 1.25rem;
   }
 }

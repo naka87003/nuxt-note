@@ -1,7 +1,9 @@
+import { defaultThemeColors } from "~/utils/theme";
+
 export default defineAppConfig({
   title: "Nuxt Note",
   ui: {
-    colors: { primary: "green", neutral: "gray" },
+    colors: { ...defaultThemeColors },
     button: { slots: { base: "justify-center font-bold cursor-pointer" } },
   },
 });

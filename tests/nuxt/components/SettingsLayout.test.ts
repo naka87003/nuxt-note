@@ -20,7 +20,7 @@ async function mountLayout() {
   return mountSuspended(SettingsLayout, {
     route: "/settings/agent-access",
     global: {
-      stubs: { AppBrand: true, ThemePicker: true, ProfileMenu: true },
+      stubs: { AppBrand: true, ProfileMenu: true },
     },
   });
 }
@@ -51,30 +51,6 @@ it("shows loading for Notes navigation and enables the link again after cancella
   } finally {
     resolve(false);
     removeGuard();
-  }
-});
-
-it("does not show the Notes spinner when the logo starts navigation", async () => {
-  const wrapper = await mountLayout();
-  const back = wrapper.get('a[aria-label="Back to Notes"]');
-  const { promise, resolve } = Promise.withResolvers<false>();
-  const guard = vi.fn(() => promise);
-  const removeGuard = useRouter().beforeEach(guard);
-
-  const navigation = useRouter().push(
-    wrapper.get('a[aria-label="Nuxt Note home"]').attributes("href")!,
-  );
-
-  try {
-    await vi.waitFor(() => expect(guard).toHaveBeenCalled());
-    expect(back.find(".animate-spin").exists()).toBe(false);
-    expect(back.attributes("aria-disabled")).toBeUndefined();
-    expect(back.attributes("href")).toBe("/notes");
-  } finally {
-    resolve(false);
-    await navigation;
-    removeGuard();
-    await flushPromises();
   }
 });
 

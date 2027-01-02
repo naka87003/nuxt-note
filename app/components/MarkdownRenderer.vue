@@ -4,13 +4,8 @@ import type { MarkdownDocument } from "@comark/vue/parse";
 import MarkdownCodeBlock from "~/components/MarkdownCodeBlock.vue";
 
 const props = withDefaults(
-  defineProps<{ content: string; streaming?: boolean; copyable?: boolean }>(),
-  { streaming: false, copyable: true },
-);
-
-provide(
-  "markdown-copyable",
-  computed(() => props.copyable),
+  defineProps<{ content: string; streaming?: boolean }>(),
+  { streaming: false },
 );
 
 const components = { pre: MarkdownCodeBlock };
