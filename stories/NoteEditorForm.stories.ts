@@ -31,7 +31,21 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Editing: Story = {};
+export const Editing: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const title = canvas.getByRole("textbox", { name: "Title" });
+    const category = canvas.getByRole("combobox", { name: "Category" });
+    const mobile = matchMedia("(width < 768px)").matches;
+
+    await expect(getComputedStyle(title).fontSize).toBe("16px");
+    await expect(getComputedStyle(category).fontSize).toBe(
+      mobile ? "16px" : "14px",
+    );
+    await expect(title.getBoundingClientRect().height).toBe(32);
+    await expect(category.getBoundingClientRect().height).toBe(32);
+  },
+};
 export const NewEmptyNote: Story = {
   args: {
     note: false,

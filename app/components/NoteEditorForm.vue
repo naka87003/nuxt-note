@@ -197,7 +197,7 @@ const visibleView = computed({
           :maxlength="INPUT_LIMITS.noteTitle"
           :disabled="saving || editingFinished"
           placeholder="Untitled note"
-          size="xl"
+          fixed
           class="w-full"
         />
       </UFormField>
@@ -206,7 +206,6 @@ const visibleView = computed({
           v-model="category"
           :items="categoryOptions"
           :disabled="saving || editingFinished"
-          size="xl"
           class="w-full"
         />
       </UFormField>
@@ -350,26 +349,6 @@ const visibleView = computed({
   }
 }
 @media (width < 768px) {
-  .note-view-tabs :deep(.note-view-tab-list) {
-    height: 44px;
-    padding-block: 0;
-    background: transparent;
-    isolation: isolate;
-  }
-  .note-view-tabs :deep(.note-view-tab-list::before) {
-    content: "";
-    position: absolute;
-    inset: 4px 0;
-    z-index: -1;
-    border-radius: 8px;
-    background: var(--ui-bg-elevated);
-  }
-  .note-view-tabs :deep(.note-view-tab-trigger) {
-    height: 44px;
-  }
-  .note-view-tabs :deep(.note-view-tab-indicator) {
-    top: 8px;
-  }
   .note-editor-fields,
   .note-source-pane,
   .note-preview-pane {

@@ -46,9 +46,5 @@
   .workspace-toolbar-row {
     min-height: 60px;
   }
-  .workspace-toolbar-actions :deep(button),
-  .workspace-toolbar-actions :deep(a) {
-    min-height: 44px;
-  }
 }
 </style>

@@ -48,7 +48,7 @@ const listToggleLabel = computed(() =>
       :to="listNavigation.backTo.value"
       color="neutral"
       variant="ghost"
-      class="workspace-list-back size-11 shrink-0"
+      class="workspace-list-back size-9 shrink-0"
       icon="i-lucide-arrow-left"
       aria-label="Back to list"
     />

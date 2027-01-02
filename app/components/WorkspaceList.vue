@@ -199,7 +199,6 @@ function date(value: string) {
         :placeholder="searchPlaceholder"
         :aria-label="searchAriaLabel"
         class="w-full"
-        :ui="{ base: 'max-md:min-h-11', trailing: 'pe-1' }"
       >
         <template v-if="state.search.length" #trailing>
           <UButton
@@ -388,10 +387,6 @@ function date(value: string) {
   .workspace-list {
     flex: 1;
     border: 0;
-  }
-  .list-controls :deep(button),
-  .list-controls :deep(a) {
-    min-height: 44px;
   }
 }
 .content-list-item:focus-visible {

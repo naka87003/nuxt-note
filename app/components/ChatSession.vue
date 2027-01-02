@@ -503,7 +503,6 @@ async function remove() {
             v-model="newChatCategory"
             :items="categoryOptions"
             :disabled="sending"
-            size="xl"
             class="w-full"
           />
         </UFormField>

@@ -266,7 +266,6 @@ async function categorySaved(deletedCategoryId?: string) {
         content: 'category-drawer',
         body: 'p-0 sm:p-0 min-h-0 flex flex-col',
         header: 'min-h-14',
-        close: 'min-h-11 min-w-11',
       }"
     >
       <template #body>
@@ -356,13 +355,6 @@ async function categorySaved(deletedCategoryId?: string) {
   }
   .has-content .workspace-content {
     display: flex;
-  }
-  .workspace-header :deep(button),
-  .workspace-header :deep(a) {
-    min-height: 44px;
-  }
-  .workspace-menu {
-    min-width: 44px;
   }
 }
 @media (max-width: 639px) {

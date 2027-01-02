@@ -150,7 +150,6 @@ function categoryMenuItems(
         icon="i-lucide-plus"
         block
         class="mt-3 font-bold"
-        :class="{ 'min-h-11': drawer }"
         @click="emit('create')"
       >
         New category
@@ -164,10 +163,7 @@ function categoryMenuItems(
         color="primary"
         size="sm"
         :content="false"
-        :ui="{
-          list: drawer ? 'py-0' : undefined,
-          trigger: drawer ? 'min-h-11 flex-1' : 'flex-1',
-        }"
+        :ui="{ trigger: 'flex-1' }"
         @update:model-value="emit('switch', String($event))"
       />
     </footer>
@@ -227,15 +223,8 @@ function categoryMenuItems(
 .in-drawer {
   padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
-.in-drawer .category-item,
-.in-drawer .category-menu {
-  min-height: 44px;
-}
 .category-item:focus-visible {
   outline: 2px solid var(--ui-primary);
   outline-offset: -2px;
-}
-.in-drawer .category-menu {
-  min-width: 44px;
 }
 </style>

@@ -42,13 +42,13 @@ SVGs for artwork.
   and a 288px desktop category sidebar.
   Bottom-align the brand symbol and title, trimming lower text whitespace.
 - Navigation uses Inter 14px / Medium; active items use primary text and an
-  elevated background. Use bold button labels and at least 44px mobile touch targets.
+  elevated background. Use bold button labels and consistent sizes across viewports.
 - Pin the **Notes** and **Chats** tabs to the navigation footer with bottom
   safe-area spacing. Only categories scroll above them. Use Nuxt UI `UTabs`
   with `variant="pill"`, `color="primary"`, `size="sm"`, and `:content="false"`.
 - Tabs have a 36px visual track, 28px triggers, 16px icons, and 12px Medium labels.
-  Preserve 44px mobile hit areas independently of the visual track. Derive the
-  active tab from the route and respect unsaved-edit confirmation before navigation.
+  Derive the active tab from the route and respect unsaved-edit confirmation
+  before navigation.
 - Use GitHub Dark syntax colors for illustrative code, bound to local
   `syntax/github-dark/*` variables. The application uses the shared Comark renderer;
   source editing uses a plain textarea. See the [Markdown specification](specification.md#markdown).
