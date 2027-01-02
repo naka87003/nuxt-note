@@ -36,10 +36,10 @@ describe("ChatComposer", () => {
     });
 
     const input = wrapper.get("textarea");
-    input.element.style.lineHeight = "24px";
+    input.element.style.lineHeight = "20px";
     input.element.style.padding = "0px";
     Object.defineProperty(input.element, "scrollHeight", {
-      get: () => (input.element.value ? 240 : 24),
+      get: () => (input.element.value ? 240 : 20),
     });
 
     await input.setValue("A long message");

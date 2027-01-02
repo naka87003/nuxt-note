@@ -58,7 +58,7 @@ function keydown(event: KeyboardEvent) {
       :maxlength="INPUT_LIMITS.chatMessage"
       class="min-w-0 flex-1"
       :ui="{
-        base: 'min-h-6 max-h-40 overflow-y-auto p-0 text-base/6 text-default max-md:min-h-11 max-md:py-2.5',
+        base: 'min-h-5 max-h-40 overflow-y-auto p-0 text-default max-md:min-h-11 max-md:py-3',
       }"
       aria-label="Message"
       placeholder="Ask anything…"
@@ -92,8 +92,8 @@ function keydown(event: KeyboardEvent) {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 56px;
-  padding: 12px 12px 12px 19.2px;
+  min-height: 52px;
+  padding: 9px 12px 9px 19.2px;
   gap: 12px;
   border: 1px solid var(--ui-border);
   border-radius: 28.8px;

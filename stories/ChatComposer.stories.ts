@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@nuxtjs/storybook";
+import { expect, within } from "storybook/test";
 import { ref } from "vue";
 import ChatComposer from "~/components/ChatComposer.vue";
 
@@ -20,6 +21,17 @@ type Story = StoryObj<typeof meta>;
 export const Empty: Story = {};
 export const WithMessage: Story = {
   args: { modelValue: "How can I organize my Nuxt notes?" },
+  play: async ({ canvasElement }) => {
+    const input = within(canvasElement).getByRole("textbox", {
+      name: "Message",
+    });
+
+    const style = getComputedStyle(input);
+    const mobile = matchMedia("(width < 768px)").matches;
+
+    await expect(style.fontSize).toBe(mobile ? "16px" : "14px");
+    await expect(style.lineHeight).toBe("20px");
+  },
 };
 export const Multiline: Story = {
   args: {
