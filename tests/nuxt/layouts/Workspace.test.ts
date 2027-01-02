@@ -1,7 +1,7 @@
 import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ref } from "vue";
+import { h, ref } from "vue";
 import {
   clearNuxtState,
   useNuxtApp,
@@ -12,6 +12,7 @@ import {
 import Workspace from "~/layouts/workspace.vue";
 import CategoryNavigation from "~/components/CategoryNavigation.vue";
 import WorkspaceCategoryDialog from "~/components/WorkspaceCategoryDialog.vue";
+import WorkspaceContentHeader from "~/components/WorkspaceContentHeader.vue";
 import type { useWorkspace } from "~/composables/useWorkspace";
 import type {
   CategoriesResponse,
@@ -60,6 +61,7 @@ async function mountWorkspace(
   route = "/notes?category=work",
   initialListStatus = "success",
   nextOffset: number | null = null,
+  withContentHeader = false,
 ) {
   const categories = ref<CategoriesResponse>({
     items: [{ id: "work", name: "Work", _count: { notes: 1, chats: 0 } }],
@@ -113,6 +115,16 @@ async function mountWorkspace(
 
   const wrapper = await mountSuspended(Workspace, {
     route,
+    slots: withContentHeader
+      ? {
+          default: () =>
+            h(WorkspaceContentHeader, {
+              categoryName: "Work",
+              actions: [],
+              actionsLabel: "Note actions",
+            }),
+        }
+      : undefined,
     global: {
       stubs: {
         AppBrand: true,
@@ -425,6 +437,40 @@ it("resizes the content list independently of the category sidebar", async () =>
   expect(
     wrapper.get<HTMLElement>(".desktop-categories").element.style.width,
   ).toBe("288px");
+});
+
+it("restores the resized list and scroll position after hiding it", async () => {
+  const { wrapper } = await mountWorkspace(
+    "/notes/note-1?category=work",
+    "success",
+    null,
+    true,
+  );
+
+  const list = wrapper.get<HTMLElement>(".workspace-list");
+  const scroll = list.get(".list-scroll").element;
+  const toggle = wrapper.get('[aria-label="Hide list"]');
+  expect(toggle.attributes("aria-controls")).toBe(list.attributes("id"));
+  expect(toggle.attributes("aria-expanded")).toBe("true");
+  expect(wrapper.get('[aria-label="Back to list"]').attributes("href")).toBe(
+    "/notes?category=work",
+  );
+
+  await list.get('[role="separator"]').trigger("keydown", { key: "End" });
+  scroll.scrollTop = 180;
+  await toggle.trigger("click");
+  expect(list.classes()).toContain("list-hidden");
+  expect(toggle.attributes("aria-expanded")).toBe("false");
+  scroll.scrollTop = 0;
+
+  await wrapper.get('[aria-label="Show list"]').trigger("click");
+  await flushPromises();
+  expect(list.classes()).not.toContain("list-hidden");
+  expect(toggle.attributes("aria-expanded")).toBe("true");
+  expect(list.element.style.getPropertyValue("--workspace-list-width")).toBe(
+    "440px",
+  );
+  expect(scroll.scrollTop).toBe(180);
 });
 
 it("starts each mode's list at the top", async () => {

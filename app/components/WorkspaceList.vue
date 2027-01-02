@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useIntersectionObserver } from "@vueuse/core";
+import { workspaceListNavigationKey } from "~/utils/workspace-list-navigation";
 import { INPUT_LIMITS } from "#shared/utils/input-limits";
 import { groupNotesByUpdatedAt } from "#shared/utils/note-date-groups";
 import type { WorkspaceItem } from "#shared/types/workspace";
@@ -29,13 +30,14 @@ const {
 } = useNuxtApp();
 
 const route = useRoute();
-const listId = useId();
+const listId = inject(workspaceListNavigationKey, null)?.listId ?? useId();
 const defaultListWidth = 340;
 const listWidth = ref(defaultListWidth);
 const searchInput = useTemplateRef("searchInput");
 const listScroll = useTemplateRef("listScroll");
 const paginationFooter = useTemplateRef("paginationFooter");
 const initialDate = new Date().toISOString();
+let savedScrollTop = 0;
 
 const referenceDate = computed(
   () => new Date(props.referenceDate ?? initialDate),
@@ -78,16 +80,36 @@ const loadMoreLabel = computed(() => {
 });
 
 watch(
+  () => props.collapsed,
+  async (collapsed) => {
+    if (collapsed) {
+      savedScrollTop = listScroll.value?.scrollTop ?? 0;
+    } else {
+      await nextTick();
+
+      if (!props.collapsed && listScroll.value) {
+        listScroll.value.scrollTop = savedScrollTop;
+      }
+    }
+  },
+);
+
+function resetScroll() {
+  savedScrollTop = 0;
+  if (listScroll.value) listScroll.value.scrollTop = 0;
+}
+
+watch(
   () => props.loading,
   (loading) => {
-    if (loading && listScroll.value) listScroll.value.scrollTop = 0;
+    if (loading) resetScroll();
   },
 );
 
 watch(
   () => state.value.listScrollReset,
   () => {
-    if (!props.failed && listScroll.value) listScroll.value.scrollTop = 0;
+    if (!props.failed) resetScroll();
   },
   { flush: "post" },
 );

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useMediaQuery } from "@vueuse/core";
 import { assertNavigationSucceeded } from "~/utils/navigation";
+import { workspaceListNavigationKey } from "~/utils/workspace-list-navigation";
 
 const route = useRoute();
 
@@ -23,6 +24,13 @@ const sidebar = ref(true);
 const desktop = useMediaQuery("(min-width: 1280px)");
 const sidebarId = useId();
 const sidebarWidth = ref(288);
+const listCollapsed = ref(false);
+
+provide(workspaceListNavigationKey, {
+  listId: useId(),
+  collapsed: listCollapsed,
+  backTo: computed(() => location(`/${mode.value}`)),
+});
 
 watch(desktop, (matches) => {
   if (matches) drawer.value = false;
@@ -117,6 +125,7 @@ watch(
     state.value.filter = filter.value;
 
     drawer.value = false;
+    listCollapsed.value = false;
   },
   { immediate: true },
 );
@@ -239,7 +248,7 @@ async function categorySaved(deletedCategoryId?: string) {
         :has-more="hasMore"
         :loading-more="loadingMore"
         :load-more-failed="loadMoreFailed"
-        :collapsed="isEditor"
+        :collapsed="isEditor || listCollapsed"
         :has-content="isContent"
         @retry="refreshList()"
         @load-more="loadMore"
