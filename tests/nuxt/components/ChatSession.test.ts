@@ -336,11 +336,10 @@ describe("ChatSession", () => {
         props: { chatId: "", initialDraft: link },
       });
 
-      const toolbar = wrapper.get(".workspace-toolbar");
-      expect(toolbar.text()).not.toContain("Work");
+      expect(wrapper.find(".workspace-toolbar").exists()).toBe(false);
 
       const select = wrapper
-        .get(".workspace-toolbar + .new-chat-fields")
+        .get(".new-chat-fields")
         .getComponent({ name: "USelect" });
 
       expect(select.props("modelValue")).toBe("work");
@@ -687,19 +686,14 @@ describe("Chat category synchronization", () => {
   it("preserves All chats when opening a categorized chat", async () => {
     const { wrapper } = await categorySession("all");
 
-    const header = wrapper
-      .get("header.workspace-toolbar")
-      .get(".workspace-content-header");
-
-    const meta = header.get("h1 + .workspace-content-meta");
-    expect(header.get("h1").text()).toBe("Conversation");
-    expect(
-      wrapper
-        .get(".chat-messages")
-        .find("h1, .workspace-content-meta")
-        .exists(),
-    ).toBe(false);
-    expect(meta.text()).toMatch(/^Work\s*·\s*Last message /);
+    const toolbar = wrapper.get("header.workspace-toolbar");
+    const meta = toolbar.get(".workspace-content-meta");
+    expect(toolbar.find("h1").exists()).toBe(false);
+    expect(wrapper.get(".chat-messages h1").text()).toBe("Conversation");
+    expect(toolbar.get('[aria-haspopup="menu"]').attributes("aria-label")).toBe(
+      "Chat actions",
+    );
+    expect(meta.text()).toMatch(/^Work\s*Last message /);
     expect(meta.get("time").attributes("datetime")).toBe(reply.createdAt);
     expect(useRouter().currentRoute.value.query.category).toBe("all");
   });

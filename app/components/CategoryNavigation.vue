@@ -89,10 +89,11 @@ function categoryMenuItems(
         class="category-item"
         :class="{ active: filter === item.id }"
         :aria-current="filter === item.id ? 'page' : undefined"
+        :title="item.name"
         @click="emit('select', item.id)"
       >
         <UIcon :name="item.icon" class="size-5 shrink-0" />
-        <span class="flex-1 text-left">
+        <span class="min-w-0 flex-1 truncate text-left">
           {{ item.name }}
         </span>
         <span v-if="data || initialLoading" class="category-count">
@@ -128,7 +129,9 @@ function categoryMenuItems(
           @click="emit('select', category.id)"
         >
           <UIcon name="i-lucide-folder" class="size-5 shrink-0" />
-          <span class="flex-1 truncate text-left">{{ category.name }}</span>
+          <span class="min-w-0 flex-1 truncate text-left">
+            {{ category.name }}
+          </span>
           <span class="category-count">{{ category._count[mode] }}</span>
         </UButton>
         <UDropdownMenu :items="categoryMenuItems(category)">
@@ -203,6 +206,7 @@ function categoryMenuItems(
   color: var(--ui-primary);
 }
 .category-count {
+  flex-shrink: 0;
   color: var(--ui-text-dimmed);
   font-size: 12px;
   font-weight: 400;

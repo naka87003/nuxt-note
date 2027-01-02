@@ -107,7 +107,7 @@ function keydown(event: KeyboardEvent) {
   padding: 6px;
   border-radius: 999px;
 }
-@media (max-width: 767px) {
+@media (width < 768px) {
   .chat-send {
     width: 44px;
     height: 44px;

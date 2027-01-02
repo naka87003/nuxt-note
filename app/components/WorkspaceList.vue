@@ -29,6 +29,9 @@ const {
 } = useNuxtApp();
 
 const route = useRoute();
+const listId = useId();
+const defaultListWidth = 340;
+const listWidth = ref(defaultListWidth);
 const searchInput = useTemplateRef("searchInput");
 const listScroll = useTemplateRef("listScroll");
 const paginationFooter = useTemplateRef("paginationFooter");
@@ -136,10 +139,15 @@ function date(value: string) {
 
 <template>
   <section
+    :id="listId"
     class="workspace-list"
     :class="{
       'list-hidden': collapsed,
       'has-content': hasContent,
+    }"
+    :style="{
+      '--workspace-list-default-width': `${defaultListWidth}px`,
+      '--workspace-list-width': `${listWidth}px`,
     }"
     aria-label="Content list"
   >
@@ -285,14 +293,22 @@ function date(value: string) {
         </template>
       </ClientOnly>
     </div>
+    <WorkspaceResizeHandle
+      v-model="listWidth"
+      label="Resize content list"
+      :controls="listId"
+      :min="260"
+      :max="440"
+    />
   </section>
 </template>
 
 <style scoped>
 .workspace-list {
+  position: relative;
   display: flex;
   flex-direction: column;
-  flex: 0 0 340px;
+  flex: 0 0 var(--workspace-list-default-width);
   min-height: 0;
   min-width: 0;
   border-right: 1px solid var(--ui-border);
@@ -328,17 +344,22 @@ function date(value: string) {
 .content-list-item.active h3 {
   color: var(--ui-primary);
 }
-@media (width > 767px) {
+@media (width >= 768px) {
   .workspace-list.list-hidden {
     display: none;
   }
 }
-@media (min-width: 768px) and (max-width: 959px) {
+@media (768px <= width < 960px) {
   .workspace-list {
     flex-basis: 280px;
   }
 }
-@media (max-width: 767px) {
+@media (width >= 1280px) {
+  .workspace-list {
+    flex-basis: var(--workspace-list-width);
+  }
+}
+@media (width < 768px) {
   .workspace-list.has-content {
     display: none;
   }

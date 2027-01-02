@@ -1,58 +1,10 @@
-<script setup lang="ts">
-import { workspaceToolbarKey } from "~/utils/workspace-toolbar";
-
-const navigation = inject(workspaceToolbarKey, undefined);
-const listCollapsed = navigation?.listCollapsed;
-const editing = navigation?.editing;
-const backTo = navigation?.backTo;
-
-const toggleLabel = computed(() =>
-  listCollapsed?.value ? "Show list" : "Hide list",
-);
-</script>
-
 <template>
   <header
     class="workspace-toolbar"
     :class="{ 'workspace-toolbar-with-details': $slots.details }"
   >
     <div class="workspace-toolbar-row">
-      <slot name="leading">
-        <template v-if="navigation && !editing">
-          <UTooltip :text="toggleLabel" ignore-non-keyboard-focus>
-            <UButton
-              type="button"
-              :icon="
-                listCollapsed
-                  ? 'i-lucide-panel-left-open'
-                  : 'i-lucide-panel-left-close'
-              "
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              class="group list-toggle size-8 shrink-0"
-              :ui="{
-                leadingIcon:
-                  'size-5 text-dimmed/80 transition-colors group-hover:text-default group-focus-visible:text-default',
-              }"
-              :aria-label="toggleLabel"
-              :aria-expanded="!listCollapsed"
-              :aria-controls="navigation.listId"
-              @click="navigation.listCollapsed.value = !listCollapsed"
-            />
-          </UTooltip>
-          <UButton
-            :to="backTo"
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            class="mobile-back"
-            aria-label="Back to list"
-          >
-            Back
-          </UButton>
-        </template>
-      </slot>
+      <slot name="leading" />
       <slot name="details" />
       <div v-if="$slots.default" class="workspace-toolbar-actions">
         <slot />
@@ -87,26 +39,16 @@ const toggleLabel = computed(() =>
   min-width: 0;
   margin-inline-start: auto;
 }
-.mobile-back {
-  display: none;
-}
-@media (max-width: 767px) {
+@media (width < 768px) {
   .workspace-toolbar {
     padding-inline: 8px 16px;
   }
   .workspace-toolbar-row {
     min-height: 60px;
   }
-  .workspace-toolbar-row :deep(button),
-  .workspace-toolbar-row :deep(a) {
+  .workspace-toolbar-actions :deep(button),
+  .workspace-toolbar-actions :deep(a) {
     min-height: 44px;
-  }
-  .workspace-toolbar-row .list-toggle {
-    display: none;
-  }
-  .mobile-back {
-    display: inline-flex;
-    flex-shrink: 0;
   }
 }
 </style>

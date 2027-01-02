@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useMediaQuery } from "@vueuse/core";
 import { assertNavigationSucceeded } from "~/utils/navigation";
-import { workspaceToolbarKey } from "~/utils/workspace-toolbar";
 
 const route = useRoute();
 
@@ -21,9 +20,9 @@ useWorkspaceViewport(workspaceRoot);
 
 const drawer = ref(false);
 const sidebar = ref(true);
-const listCollapsed = ref(false);
-const listId = useId();
 const desktop = useMediaQuery("(min-width: 1280px)");
+const sidebarId = useId();
+const sidebarWidth = ref(288);
 
 watch(desktop, (matches) => {
   if (matches) drawer.value = false;
@@ -74,13 +73,6 @@ const isContent = computed(
 const isEditor = computed(
   () => route.path === "/notes/new" || state.value.editor.active,
 );
-
-provide(workspaceToolbarKey, {
-  listId,
-  listCollapsed,
-  editing: isEditor,
-  backTo: computed(() => location(`/${mode.value}`)),
-});
 
 const selectedCategoryMissing = computed(() =>
   Boolean(
@@ -224,11 +216,22 @@ async function categorySaved(deletedCategoryId?: string) {
       </div>
     </header>
     <div class="workspace-body" :class="{ 'has-content': isContent }">
-      <aside v-show="sidebar" class="desktop-categories">
+      <aside
+        v-show="sidebar"
+        :id="sidebarId"
+        class="desktop-categories"
+        :style="{ width: `${sidebarWidth}px` }"
+      >
         <CategoryNavigation v-bind="categoryNavigation" />
+        <WorkspaceResizeHandle
+          v-model="sidebarWidth"
+          label="Resize categories"
+          :controls="sidebarId"
+          :min="192"
+          :max="400"
+        />
       </aside>
       <WorkspaceList
-        :id="listId"
         :items="items"
         :heading="heading"
         :loading="listLoading"
@@ -236,7 +239,7 @@ async function categorySaved(deletedCategoryId?: string) {
         :has-more="hasMore"
         :loading-more="loadingMore"
         :load-more-failed="loadMoreFailed"
-        :collapsed="listCollapsed || isEditor"
+        :collapsed="isEditor"
         :has-content="isContent"
         @retry="refreshList()"
         @load-more="loadMore"
@@ -303,7 +306,9 @@ async function categorySaved(deletedCategoryId?: string) {
   min-height: 0;
 }
 .desktop-categories {
-  flex: 0 0 288px;
+  position: relative;
+  flex: none;
+  min-width: 0;
   min-height: 0;
   box-shadow: inset -1px 0 var(--ui-border);
   background: var(--ui-bg-muted);
@@ -327,7 +332,7 @@ async function categorySaved(deletedCategoryId?: string) {
 .workspace-menu {
   display: none;
 }
-@media (max-width: 1279px) {
+@media (width < 1280px) {
   .desktop-categories,
   .desktop-menu {
     display: none !important;
@@ -336,7 +341,7 @@ async function categorySaved(deletedCategoryId?: string) {
     display: inline-flex;
   }
 }
-@media (max-width: 767px) {
+@media (width < 768px) {
   .workspace-content {
     display: none;
   }

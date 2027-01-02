@@ -124,8 +124,11 @@ function insideCodeFence(text: string) {
 }
 
 const view = ref("split");
+
 // Match the server's split view until hydration completes.
-const mobile = useMediaQuery("(max-width: 767px)", { ssrWidth: 768 });
+const mobile = useMediaQuery("not all and (min-width: 768px)", {
+  ssrWidth: 768,
+});
 
 const viewItems = computed(() => [
   { label: "Edit", value: "edit" },
@@ -340,13 +343,13 @@ const visibleView = computed({
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
-@media (min-width: 768px) {
+@media (width >= 768px) {
   .note-editor-fields {
     grid-template-columns: minmax(0, 1fr) 16rem;
     gap: 16px;
   }
 }
-@media (max-width: 767px) {
+@media (width < 768px) {
   .note-view-tabs :deep(.note-view-tab-list) {
     height: 44px;
     padding-block: 0;

@@ -186,31 +186,31 @@ async function remove() {
         <WorkspaceContentHeader
           :category-name="categoryName"
           :actions="noteActions"
+          actions-label="Note actions"
         >
-          <template #title>{{ note.title }}</template>
           <template #metadata>
-            <span aria-hidden="true">·</span>
-            <span>
-              Created
-              <NuxtTime
-                :datetime="note.createdAt"
-                locale="en-US"
-                month="short"
-                day="numeric"
-              />
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              Updated
-              <NuxtTime
-                :datetime="note.updatedAt"
-                locale="en-US"
-                month="short"
-                day="numeric"
-                hour="2-digit"
-                minute="2-digit"
-                hour-cycle="h23"
-              />
+            <span class="inline-flex max-w-full flex-wrap gap-x-1">
+              <span class="whitespace-nowrap">
+                Created
+                <NuxtTime
+                  :datetime="note.createdAt"
+                  locale="en-US"
+                  month="short"
+                  day="numeric"
+                />
+              </span>
+              <span class="whitespace-nowrap">
+                Updated
+                <NuxtTime
+                  :datetime="note.updatedAt"
+                  locale="en-US"
+                  month="short"
+                  day="numeric"
+                  hour="2-digit"
+                  minute="2-digit"
+                  hour-cycle="h23"
+                />
+              </span>
             </span>
           </template>
         </WorkspaceContentHeader>
@@ -269,6 +269,9 @@ async function remove() {
       </UAlert>
       <article v-else-if="note" class="note-reader-article">
         <div class="note-reader-body">
+          <h1 class="mb-6 wrap-anywhere text-2xl font-semibold">
+            {{ note.title }}
+          </h1>
           <MarkdownContent v-if="note.markdown" :content="note.markdown" />
           <p v-else class="text-dimmed">This note is empty.</p>
         </div>
@@ -339,7 +342,7 @@ async function remove() {
   width: auto;
   margin: 32px;
 }
-@media (max-width: 767px) {
+@media (width < 768px) {
   .note-reader-body {
     padding: 16px;
   }

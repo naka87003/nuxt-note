@@ -81,17 +81,15 @@ it("shows loading before opening a note and keeps its content during background 
   status.value = "success";
   await flushPromises();
   expect(wrapper.find('[role="status"]').exists()).toBe(false);
-  const heading = toolbar.get(".workspace-content-header");
-  expect(heading.get("h1").text()).toBe("Next note");
-  expect(heading.get("h1 + .workspace-content-meta").text()).toMatch(
-    /Uncategorized.*Created.*Updated/s,
-  );
-  expect(heading.findAll("time")).toHaveLength(2);
-  expect(wrapper.get(".note-reader-body").find("h1, time").exists()).toBe(
-    false,
-  );
+  expect(toolbar.find("h1").exists()).toBe(false);
+  expect(wrapper.get(".note-reader-body h1").text()).toBe("Next note");
+  const meta = toolbar.get(".workspace-content-meta");
+  expect(meta.text()).toMatch(/Uncategorized.*Created.*Updated/s);
+  expect(meta.findAll("time")).toHaveLength(2);
   expect(wrapper.get(".workspace-toolbar").element).toBe(toolbar.element);
-  expect(heading.get('[aria-haspopup="menu"]').text()).toBe("Next note");
+  expect(toolbar.get('[aria-haspopup="menu"]').attributes("aria-label")).toBe(
+    "Note actions",
+  );
 
   const article = wrapper.get("article").element;
   status.value = "pending";
@@ -362,9 +360,7 @@ it.each([
 
     if (step === "note refresh") {
       expect(data.value).toEqual(savedNote);
-      expect(wrapper.get(".workspace-content-header h1").text()).toBe(
-        "Saved title",
-      );
+      expect(wrapper.get(".note-reader-body h1").text()).toBe("Saved title");
     }
 
     expect(data.value).toBeDefined();

@@ -1,7 +1,7 @@
 import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { h, ref } from "vue";
+import { ref } from "vue";
 import {
   clearNuxtState,
   useNuxtApp,
@@ -12,7 +12,6 @@ import {
 import Workspace from "~/layouts/workspace.vue";
 import CategoryNavigation from "~/components/CategoryNavigation.vue";
 import WorkspaceCategoryDialog from "~/components/WorkspaceCategoryDialog.vue";
-import WorkspaceToolbar from "~/components/WorkspaceToolbar.vue";
 import type { useWorkspace } from "~/composables/useWorkspace";
 import type {
   CategoriesResponse,
@@ -114,7 +113,6 @@ async function mountWorkspace(
 
   const wrapper = await mountSuspended(Workspace, {
     route,
-    slots: { default: () => h(WorkspaceToolbar) },
     global: {
       stubs: {
         AppBrand: true,
@@ -380,24 +378,61 @@ it("discards an in-flight page when the category changes", async () => {
   expect(wrapper.text()).not.toContain("Old page");
 });
 
-it("shares the list collapse state and starts each mode at the top", async () => {
+it("resizes the category sidebar and resets its width on remount", async () => {
+  const { wrapper } = await mountWorkspace();
+  const sidebar = wrapper.get<HTMLElement>(".desktop-categories");
+  const handle = sidebar.get<HTMLElement>('[role="separator"]');
+  expect(sidebar.element.style.width).toBe("288px");
+  expect(handle.attributes("aria-valuenow")).toBe("288");
+
+  const capture = vi.fn();
+  handle.element.setPointerCapture = capture;
+  await handle.trigger("pointerdown", {
+    button: 0,
+    pointerId: 1,
+    clientX: 288,
+  });
+  expect(capture).toHaveBeenCalledWith(1);
+  await handle.trigger("pointermove", { pointerId: 1, clientX: 500 });
+  expect(sidebar.element.style.width).toBe("400px");
+
+  await handle.trigger("lostpointercapture", { pointerId: 1 });
+
+  await handle.trigger("keydown", { key: "ArrowLeft" });
+  expect(handle.attributes("aria-valuenow")).toBe("384");
+  wrapper.unmount();
+
+  const reopened = await mountWorkspace();
+  expect(
+    reopened.wrapper
+      .get('[aria-label="Resize categories"]')
+      .attributes("aria-valuenow"),
+  ).toBe("288");
+});
+
+it("resizes the content list independently of the category sidebar", async () => {
+  const { wrapper } = await mountWorkspace();
+  const list = wrapper.get<HTMLElement>(".workspace-list");
+  const handle = list.get('[aria-label="Resize content list"]');
+  expect(handle.attributes("aria-controls")).toBe(list.attributes("id"));
+  expect(handle.attributes("aria-valuenow")).toBe("340");
+
+  await handle.trigger("keydown", { key: "End" });
+  expect(list.element.style.getPropertyValue("--workspace-list-width")).toBe(
+    "440px",
+  );
+  expect(handle.attributes("aria-valuenow")).toBe("440");
+  expect(
+    wrapper.get<HTMLElement>(".desktop-categories").element.style.width,
+  ).toBe("288px");
+});
+
+it("starts each mode's list at the top", async () => {
   const { wrapper } = await mountWorkspace();
   wrapper.get(".list-scroll").element.scrollTop = 180;
-  const content = wrapper.get("main .workspace-toolbar");
-  const toggle = content.get('[aria-label="Hide list"]');
-
-  expect(toggle.attributes("aria-controls")).toBe(
-    wrapper.get(".workspace-list").attributes("id"),
-  );
-  expect(toggle.attributes("aria-expanded")).toBe("true");
-  await toggle.trigger("click");
-  expect(content.get('[aria-label="Show list"]').element).toBe(toggle.element);
-  expect(toggle.attributes("aria-expanded")).toBe("false");
-  expect(wrapper.get(".workspace-list").classes()).toContain("list-hidden");
 
   await useRouter().push("/chats?category=work");
   await flushPromises();
-  await wrapper.get('[aria-label="Show list"]').trigger("click");
   expect(wrapper.get(".workspace-list").classes()).not.toContain("list-hidden");
   const chatList = wrapper.get(".list-scroll").element;
   expect(chatList.scrollTop).toBe(0);
@@ -409,27 +444,17 @@ it("shares the list collapse state and starts each mode at the top", async () =>
   expect(wrapper.get(".list-scroll").element.scrollTop).toBe(0);
 });
 
-it("hides the list and its reopen button while editing a note", async () => {
+it("hides the list while editing a note and restores it afterward", async () => {
   const { wrapper } = await mountWorkspace();
   await useRouter().push("/notes/new?category=work");
   await flushPromises();
   expect(wrapper.get(".workspace-list").classes()).toEqual(
     expect.arrayContaining(["has-content", "list-hidden"]),
   );
-  expect(wrapper.find(".list-toggle").exists()).toBe(false);
 
   await useRouter().push("/notes?category=work");
   await flushPromises();
   expect(wrapper.get(".workspace-list").classes()).not.toContain("list-hidden");
-  await wrapper.get('[aria-label="Hide list"]').trigger("click");
-
-  await useRouter().push("/notes/new?category=work");
-  await flushPromises();
-  expect(wrapper.find(".list-toggle").exists()).toBe(false);
-
-  await useRouter().push("/notes?category=work");
-  await flushPromises();
-  expect(wrapper.find('[aria-label="Show list"]').exists()).toBe(true);
 });
 
 it("clears the current item when returning to the notes list", async () => {

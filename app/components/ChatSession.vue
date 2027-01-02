@@ -366,31 +366,26 @@ async function remove() {
 
 <template>
   <div class="chat-page">
-    <WorkspaceToolbar>
-      <template v-if="chat" #details>
+    <WorkspaceToolbar v-if="chat">
+      <template #details>
         <WorkspaceContentHeader
           :category-name="categoryName"
           :actions="chatActions"
+          actions-label="Chat actions"
         >
-          <template #title>
-            <TypewriterText :text="displayChatTitle(chat)" />
-          </template>
-          <template #metadata>
-            <template v-if="lastMessageAt">
-              <span aria-hidden="true">·</span>
-              <span>
-                Last message
-                <NuxtTime
-                  :datetime="lastMessageAt"
-                  locale="en-US"
-                  month="short"
-                  day="numeric"
-                  hour="2-digit"
-                  minute="2-digit"
-                  hour-cycle="h23"
-                />
-              </span>
-            </template>
+          <template v-if="lastMessageAt" #metadata>
+            <span class="whitespace-nowrap">
+              Last message
+              <NuxtTime
+                :datetime="lastMessageAt"
+                locale="en-US"
+                month="short"
+                day="numeric"
+                hour="2-digit"
+                minute="2-digit"
+                hour-cycle="h23"
+              />
+            </span>
           </template>
         </WorkspaceContentHeader>
       </template>
@@ -413,6 +408,9 @@ async function remove() {
     <div v-else-if="chat" class="chat-session">
       <div ref="messagePane" class="chat-messages" @scroll="onScroll">
         <div ref="messageContent" class="chat-inner space-y-6 py-4">
+          <h1 class="wrap-anywhere text-2xl font-semibold">
+            <TypewriterText :text="displayChatTitle(chat)" />
+          </h1>
           <div
             v-for="message in visibleMessages"
             :key="message.id"
@@ -691,7 +689,7 @@ async function remove() {
   background: var(--ui-bg);
   box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
 }
-@media (max-width: 767px) {
+@media (width < 768px) {
   .new-chat-fields {
     padding: 16px;
   }

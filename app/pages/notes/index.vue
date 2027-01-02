@@ -5,7 +5,6 @@ const { filter, createLocation } = useWorkspace();
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
-    <WorkspaceToolbar />
     <div class="workspace-empty">
       <UIcon name="i-lucide-notebook-pen" class="size-10 text-primary" />
       <h2 class="w-full text-2xl font-semibold wrap-anywhere">

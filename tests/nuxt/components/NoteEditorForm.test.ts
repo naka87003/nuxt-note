@@ -18,7 +18,7 @@ let media: MediaQueryList;
 beforeEach(() => {
   media = Object.assign(new EventTarget(), {
     matches: false,
-    media: "(max-width: 767px)",
+    media: "not all and (min-width: 768px)",
     onchange: null,
     addListener: vi.fn(),
     removeListener: vi.fn(),
